@@ -146,13 +146,22 @@ function git(root, args) {
   return r.stdout
 }
 
+// The `# tests/pass/fail N` summary of TAP output; null when any of the three is missing.
+export function testCounts(out) {
+  const get = k => new RegExp(`^# ${k} (\\d+)`, 'm').exec(out ?? '')?.[1]
+  const [tests, pass, fail] = ['tests', 'pass', 'fail'].map(get)
+  if (tests === undefined || pass === undefined || fail === undefined) return null
+  return { tests: Number(tests), pass: Number(pass), fail: Number(fail) }
+}
+
 function checkTests(root) {
-  const r = run(process.execPath, ['--test', '--test-concurrency=2'], { cwd: root, timeout: TEST_TIMEOUT_MS, killSignal: 'SIGKILL' })
-  const count = k => Number(new RegExp(`^# ${k} (\\d+)`, 'm').exec(r.stdout ?? '')?.[1] ?? NaN)
+  const r = run(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=2'], { cwd: root, timeout: TEST_TIMEOUT_MS, killSignal: 'SIGKILL' })
   if (r.error?.code === 'ETIMEDOUT') return { status: 'fail', text: `tests: timed out after ${TEST_TIMEOUT_MS / 1000} s` }
   if (r.error) return { status: 'fail', text: `tests: ${r.error.message}` }
-  const summary = `${count('tests')} tests, ${count('pass')} pass, ${count('fail')} fail`
-  if (r.status === 0) return { status: 'ok', text: `tests: ${summary}` }
+  const counts = testCounts(r.stdout)
+  if (!counts) return { status: 'fail', text: `tests: cannot read the test counts (exit ${r.status}); not reporting ok` }
+  const summary = `${counts.tests} tests, ${counts.pass} pass, ${counts.fail} fail`
+  if (r.status === 0 && counts.tests > 0 && counts.fail === 0) return { status: 'ok', text: `tests: ${summary}` }
   const failed = tapFailures(r.stdout ?? '').slice(0, 20)
   return { status: 'fail', text: `tests: ${summary}`, details: failed.flatMap(f => [f.line, ...f.details.map(d => `  ${d}`)]) }
 }
