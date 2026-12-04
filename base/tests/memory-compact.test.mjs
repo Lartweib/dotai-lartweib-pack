@@ -300,3 +300,40 @@ test('SessionEnd always saves; Stop saves at most once every ten minutes per ses
     rmSync(fake.dir, { recursive: true, force: true })
   }
 })
+
+test('a failed save still starts the Stop throttle, so a broken engram is tried once per window', () => {
+  const s = setup()
+  const failing = fakeEngram({ exit: 2 })
+  try {
+    hookErrors()
+    const stop = () => runHook({ hook_event_name: 'Stop', session_id: 'bad1', transcript_path: s.t, cwd: s.root }, 'claudecode', failing.env)
+    assert.equal(stop().status, 0)
+    assert.equal(stop().status, 0)
+    assert.equal(failing.calls().filter(c => c[0] === 'save').length, 1, 'the second Stop does not try again')
+    assert.equal(hookErrors().length, 1, 'the failure was recorded once')
+  } finally {
+    rmSync(s.base, { recursive: true, force: true })
+    rmSync(failing.dir, { recursive: true, force: true })
+  }
+})
+
+test('nothing is saved outside a project or from the home folder', () => {
+  const s = setup()
+  const fake = fakeEngram()
+  try {
+    const home = join(s.base, 'home')
+    const outside = join(home, 'not a project')
+    mkdirSync(outside, { recursive: true })
+    mkdirSync(join(home, '.dotai')) // the home folder would pass for a project
+    const env = { ...fake.env, USERPROFILE: home, HOME: home }
+    for (const cwd of [outside, home]) {
+      assert.equal(runHook({ hook_event_name: 'SessionEnd', session_id: 'x1', transcript_path: s.t, cwd }, 'claudecode', env).status, 0)
+    }
+    assert.deepEqual(fake.calls(), [], 'no save without a project root or at the home folder')
+    runHook({ hook_event_name: 'SessionEnd', session_id: 'x1', transcript_path: s.t, cwd: s.root }, 'claudecode', env)
+    assert.equal(fake.calls().filter(c => c[0] === 'save').length, 1, 'a project under that home still saves')
+  } finally {
+    rmSync(s.base, { recursive: true, force: true })
+    rmSync(fake.dir, { recursive: true, force: true })
+  }
+})

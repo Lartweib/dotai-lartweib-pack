@@ -8,8 +8,9 @@
 //      mem_pin/mem_unpin). Revisit after an engram upgrade.
 //   2. Continuity (0051): the latest session summaries of this project (memory-compact.mjs saves
 //      them), so a new session knows what earlier ones worked on. Read with `engram context
-//      <project>`, which lists recent observations newest first (`search` ranks by relevance),
-//      capped at RECENT_SESSIONS entries and about 300 tokens. On startup, /clear and fork, and
+//      <project>`, which lists about 20 recent observations of every type; when fewer than
+//      RECENT_SESSIONS summaries are among them, `search --type session_summary` fills the rest
+//      (sorted by its date). Capped at RECENT_SESSIONS entries and about 300 tokens. On startup, /clear and fork, and
 //      in agy; not on resume or after a compaction, whose context already holds them. Skipped
 //      when the working directory is in no project (agy's hook runs from its config folder when
 //      the payload names no workspace).
@@ -67,13 +68,20 @@ export async function preferences(cwd, env = process.env) {
   return `Author preferences (Engram):\n${capOutput(text, PREFS_MAX_LINES, PREFS_MAX_CHARS)}`
 }
 
+const summaryItem = (title, body, fallbackDate = '') => {
+  const date = /\d{4}-\d{2}-\d{2}/.exec(title)?.[0] ?? fallbackDate
+  const text = body.join('\n').trim()
+  return { text, line: `- ${date ? `${date}: ` : ''}${text.replace(/\n/g, '\n  ')}` }
+}
+
 // The session summaries in `engram context` output, newest first: each starts with
-// "- [session_summary] **Title**: " and runs until the next "- [" entry or section.
+// "- [session_summary] **Title**: " (an entry boundary is "- [type] **", a bold title, so a body
+// line like "- [todo] x" does not cut it) and runs until the next entry or section.
 export function sessionSummaries(text) {
   const out = []
   let cur = null
   for (const line of String(text).split(/\r?\n/)) {
-    if (/^- \[[a-z_]+\] /.test(line) || /^#/.test(line)) {
+    if (/^- \[[a-z_]+\] \*\*/.test(line) || /^#/.test(line)) {
       if (cur) out.push(cur)
       cur = null
       const m = /^- \[session_summary\] \*\*(.*?)\*\*:\s?(.*)$/.exec(line)
@@ -81,13 +89,50 @@ export function sessionSummaries(text) {
     } else if (cur) cur.body.push(line)
   }
   if (cur) out.push(cur)
-  return out.map(({ title, body }) => {
-    const date = /\d{4}-\d{2}-\d{2}/.exec(title)?.[0]
-    const text = body.join('\n').trim()
-    return `- ${date ? `${date}: ` : ''}${text.replace(/\n/g, '\n  ')}`
-  })
+  return out.map(({ title, body }) => summaryItem(title, body))
 }
 
+// The session summaries in `engram search` output, newest first by the date on each block's last
+// line. A block is "[n] #id (session_summary) — Title", then the body (its first line indented),
+// then "    YYYY-MM-DD HH:MM:SS | project: X | scope: Y".
+export function searchedSummaries(text) {
+  const found = []
+  let cur = null
+  for (const line of String(text).split(/\r?\n/)) {
+    const head = /^\[\d+\] #\d+ \(session_summary\) — (.*)$/.exec(line)
+    if (head) {
+      cur = { title: head[1], body: [], first: true }
+      continue
+    }
+    if (!cur) continue
+    const meta = /^\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \| project: /.exec(line)
+    if (meta) {
+      found.push({ at: meta[1], ...summaryItem(cur.title, cur.body, meta[1].slice(0, 10)) })
+      cur = null
+    } else if (/^\[\d+\] #\d+ \(/.test(line)) {
+      cur = null
+    } else {
+      cur.body.push(cur.first ? line.replace(/^ {4}/, '') : line)
+      cur.first = false
+    }
+  }
+  return found.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+}
+
+// The same summary seen through `context` (cut at about 300 characters, ending in "...") and
+// `search`: one body is the start of the other.
+const bodyKey = t => t.replace(/\s+/g, ' ').replace(/\.{3}$/, '').trim()
+const sameBody = (a, b) => {
+  const x = bodyKey(a)
+  const y = bodyKey(b)
+  return x === y || (x.length >= 20 && y.length >= 20 && (x.startsWith(y) || y.startsWith(x)))
+}
+
+const clean = s => s.split(/\r?\n/).filter(l => !UPDATE_NOTICE.test(l)).join('\n')
+
+// Two sequential calls at most 5 s each, so with the preferences search running beside them the
+// SessionStart hook (15 s) stays inside its timeout.
+const RECENT_TIMEOUT_MS = 5000
 export async function recentSessions(cwd, env = process.env) {
   const root = projectRootOf(cwd, env)
   // The home folder holds ~/.dotai, so it would pass for a project; it is none.
@@ -95,12 +140,25 @@ export async function recentSessions(cwd, env = process.env) {
   const bin = findOnPath('engram', env)
   if (!bin) return ''
   const project = engramProject(root)
-  const inv = cliInvocation(bin, ['context', project])
-  const r = await runCapped(inv.file, inv.args, { cwd: root, timeoutMs: PREFS_TIMEOUT_MS, verbatim: inv.verbatim, maxBytes: 256 * 1024 })
-  if (r.code !== 0) return ''
-  const items = sessionSummaries(r.stdout.split(/\r?\n/).filter(l => !UPDATE_NOTICE.test(l)).join('\n')).slice(0, RECENT_SESSIONS)
+  const run = async args => {
+    const inv = cliInvocation(bin, args)
+    return runCapped(inv.file, inv.args, { cwd: root, timeoutMs: RECENT_TIMEOUT_MS, verbatim: inv.verbatim, maxBytes: 256 * 1024 })
+  }
+  const r = await run(['context', project])
+  const items = r.code === 0 ? sessionSummaries(clean(r.stdout)).slice(0, RECENT_SESSIONS) : []
+  // `context` lists about 20 recent observations of every type: in a busy project the summaries
+  // can be pushed out of it, so search for the rest.
+  if (items.length < RECENT_SESSIONS) {
+    const s = await run(['search', 'Session summary', '--type', 'session_summary', '--project', project, '--limit', '20'])
+    if (s.code === 0) {
+      for (const f of searchedSummaries(clean(s.stdout))) {
+        if (items.length >= RECENT_SESSIONS) break
+        if (!items.some(i => sameBody(i.text, f.text))) items.push(f)
+      }
+    }
+  }
   if (!items.length) return ''
-  return `Recent sessions in ${project} (Engram, newest first; read the repo for details):\n${capOutput(items.join('\n'), 40, RECENT_MAX_CHARS)}`
+  return `Recent sessions in ${project} (Engram, newest first; read the repo for details):\n${capOutput(items.map(i => i.line).join('\n'), 40, RECENT_MAX_CHARS)}`
 }
 
 // One line for the newest recorded memory failure, or ''. Taking it clears the log.

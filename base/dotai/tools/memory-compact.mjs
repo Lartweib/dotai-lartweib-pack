@@ -21,9 +21,10 @@
 // Never fails the hook. Entry point: `node memory-compact.mjs <harness>`.
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
-import { cliInvocation, denyMatcher, findOnPath, packHome, parsePayload, projectRootOf, readStdin, recordHookError, runCapped } from './hook-lib.mjs'
+import { cliInvocation, denyMatcher, findOnPath, packHome, parsePayload, projectRootOf, readStdin, recordHookError, runCapped, samePath } from './hook-lib.mjs'
 
 // The project name as Engram detects it (engramProject): Engram 1.20.0's mem_current_project
 // took the origin remote's repository name, then the git root's directory name, then the working
@@ -252,7 +253,9 @@ async function main() {
     } catch {
       return
     }
-    const root = projectRootOf(parsed.cwd) ?? parsed.cwd
+    // No project, or the home folder (it holds ~/.dotai, so it would pass for one): nothing to save.
+    const root = projectRootOf(parsed.cwd)
+    if (!root || samePath(root, homedir())) return
     const deny = denyMatcher(parsed.cwd)
     const summary = summarize(jsonl, { root, sessionId, event: eventLabel(p), goal, isDenied: f => deny.match(f).matched })
     if (!summary) return
@@ -263,8 +266,10 @@ async function main() {
     if (sessionId) args.push('--topic', `session-summary/${sessionId}`)
     const inv = cliInvocation(bin, args)
     const r = await runCapped(inv.file, inv.args, { cwd: root, timeoutMs: SAVE_TIMEOUT_MS, verbatim: inv.verbatim, maxBytes: 64 * 1024 })
+    // The attempt is noted even when it failed, so a broken engram costs one try per throttle
+    // window, not up to SAVE_TIMEOUT_MS on every turn.
+    if (sessionId) noteSave(sessionId)
     if (r.code !== 0) fail(`engram save failed (${r.error ?? `exit ${r.code}`})`)
-    else if (sessionId) noteSave(sessionId)
   } catch (e) {
     fail(e.message)
   }
