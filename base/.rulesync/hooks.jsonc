@@ -14,6 +14,11 @@
   //                  allowed launches appended to the delegate launch log;
   //                  Claude Code only: OpenCode takes the model from the definition and agy
   //                  launches go through delegate, which validates the pair (0030)
+  //   orchestrator-guard  the main session may not edit files or read project files; subagent
+  //                  calls (payload agent_id) and delegated children pass (0052). Claude Code
+  //                  only: agy and OpenCode payloads carry no known subagent signal. Off with
+  //                  DOTAI_ORCHESTRATOR=off in the owner's environment. It shares the Read
+  //                  matcher with read-guard: both run, a deny from either wins.
   //   session-start  Engram preferences (0041, 0042); dotai adds its own onboarding hook (0047)
   //   memory-compact session summary to Engram (0042); agy has no PreCompact event
   // OpenCode gets the guards only: its rulesync plugin (staged on 41.0.0, 2026-11-02, and on 43.9.2, 2026-11-19) runs sessionStart and
@@ -50,7 +55,8 @@
       "preToolUse": [
         { "matcher": "Bash|PowerShell", "command": "node \"${DOTAI_TOOLS}/shell-guard.mjs\" claudecode", "timeout": 10 },
         { "matcher": "Read", "command": "node \"${DOTAI_TOOLS}/read-guard.mjs\" claudecode", "timeout": 10 },
-        { "matcher": "Agent|Task", "command": "node \"${DOTAI_TOOLS}/agent-guard.mjs\" claudecode", "timeout": 10 }
+        { "matcher": "Agent|Task", "command": "node \"${DOTAI_TOOLS}/agent-guard.mjs\" claudecode", "timeout": 10 },
+        { "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob", "command": "node \"${DOTAI_TOOLS}/orchestrator-guard.mjs\" claudecode", "timeout": 10 }
       ],
       "preCompact": [
         { "command": "node \"${DOTAI_TOOLS}/memory-compact.mjs\" claudecode", "timeout": 30 }

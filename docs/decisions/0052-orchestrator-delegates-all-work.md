@@ -24,13 +24,25 @@ The owner expects the main session to be a pure orchestrator: always available t
 
 - **A (chosen):** state the orchestrator role in the always-on rule and delegate every row.
 - **B:** keep the router and add a "prefer subagents" line. Rejected (inferred): the table rows still said "Do it", and the rows won.
-- **C:** enforce it with a hook that blocks edits in the main session. Not chosen now; policy lives in rules first and a hook can follow if the rule is not enough ([0014](0014-base-principles-scripts-hooks-deny.md)).
+- **C:** enforce it with a hook that blocks edits in the main session. Not chosen at first (policy lives in rules first, [0014](0014-base-principles-scripts-hooks-deny.md)); adopted in the update below after the rule alone failed.
 
 ## Consequences
 
 - Good: a main context that stays clean and available to the user; independent fixes run in parallel.
 - Accepted cost: more subagent launches, each with startup cost and latency, even for a one-line change.
 - Pending: measure from the launch log whether the main session still edits files; the rules budget (<= 2,500 tokens, [0046](0046-split-always-on-budget.md)) is checked by `scripts/check.mjs`.
+
+## Update 2026-12-04: enforcement with a PreToolUse guard
+
+Trial (Claude Code 2.1.336, Sonnet, `-p`, the new `core.md` loaded): asked "Fix the typo in README.md" the main session ran Bash `cat`, Read and Edit itself with no Agent call; asked "What does util.js do?" it Read the file itself. The rule is advice; nothing enforced it.
+
+- **Signal.** The hooks reference says `agent_id` and `agent_type` "tell your script which agent a hook fired in", and that when a subagent calls a tool, "`PreToolUse` and `PostToolUse` fire the same configured hooks as in the main conversation, and the input carries the `agent_id` and `agent_type` common input fields". Captured payloads (2.1.336, isolated project, a logging hook): the main session's `Agent` call has neither field; an `explorer` subagent's `Read` has `agent_id` (`a0b2650dfc3fbd03d`) and `agent_type` (`explorer`). `agent_type` alone is not the test: the docs say it is also present when the session runs with `--agent`. The guard keys on `agent_id`.
+- **Guard.** `base/dotai/tools/orchestrator-guard.mjs`, a `PreToolUse` hook on `Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob` in the `claudecode` block of `hooks.jsonc` (a separate entry; it runs beside `read-guard`, and a deny from either wins). Without `agent_id` it denies, with the subagent to use (`worker` for changes, `explorer` for reading and searching). With `agent_id` the call passes untouched.
+- **Allowed in the main session.** Writes: `HANDOFF.md` and `STATUS.md` anywhere; `*spec*.md`; anything under the project's `.dotai/` (delegate jobs, specs, results) and the pack home; the session scratchpad (the payload's `scratchpad_dir`, or a `scratchpad` folder under `<temp>/claude`); Claude Code's memory (`<config>/projects/*/memory/`). Reads and searches also pass anywhere under a `.claude` or `.dotai` directory and under the user's `~/.claude` and `~/.dotai` (skills, plans, persisted tool results, delegate results). `Grep` and `Glob` without a path search the working directory and are denied.
+- **Delegated children.** A job launched by `delegate-backend` is a main session of its own that is the worker; `DOTAI_DELEGATE_CALLER` (set for every child, even emptied) turns the guard off for it.
+- **Escape hatch.** `DOTAI_ORCHESTRATOR=off` in the environment Claude Code starts with. The hook inherits that environment, and a command the model runs in Bash cannot change it. The deny text does not mention it.
+- **Fails open.** An unparseable payload, an unknown tool or an internal error prints nothing and exits 0.
+- **Known gaps.** (1) Bash is not classified: the main session can still run `cat`, `sed -i` or a redirect, and the trial shows it does; it stays allowed because the orchestrator needs `delegate-backend`, `git` and `gh`. A later change can classify commands (allow the backend, git/gh status, deny file-content readers and writers). (2) agy and OpenCode: no subagent signal is known in their hook payloads (agy's carries `toolCall`, `conversationId`, `workspacePaths`), so the guard is not wired there and the rule stays advisory. (3) Other file tools (`WebFetch` to local files, MCP file servers) are not matched. (4) A main session started with `--agent` is still guarded; that is intended.
 
 ## Evidence
 
