@@ -16,19 +16,24 @@ export function problemWith(subject) {
   return `not a conventional commit: expected "<type>(<scope>)<!>: <subject>", with type one of ${TYPES.join(', ')}`
 }
 
-function main(base, head, title) {
-  if (!base || !head) {
-    console.error('usage: check-commits.mjs <base> <head> [pr-title]')
-    return 2
-  }
-  const log = execFileSync('git', ['log', '--format=%H%x09%s', `${base}..${head}`], { encoding: 'utf8' })
-  const items = log
+// Merge commits are skipped: a squash merge drops them, and a rebase merge does not keep them.
+export function commitsIn(base, head, cwd) {
+  const log = execFileSync('git', ['log', '--no-merges', '--format=%H%x09%s', `${base}..${head}`], { encoding: 'utf8', cwd })
+  return log
     .split('\n')
     .filter(Boolean)
     .map(line => {
       const [sha = '', ...subject] = line.split('\t')
       return { what: sha.slice(0, 8), subject: subject.join('\t') }
     })
+}
+
+function main(base, head, title) {
+  if (!base || !head) {
+    console.error('usage: check-commits.mjs <base> <head> [pr-title]')
+    return 2
+  }
+  const items = commitsIn(base, head)
   if (title !== undefined) items.push({ what: 'PR title', subject: title })
   let bad = 0
   for (const { what, subject } of items) {
