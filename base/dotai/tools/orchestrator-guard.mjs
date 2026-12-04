@@ -23,7 +23,7 @@
 //   The hook inherits Claude Code's environment, so a command the model runs cannot change it.
 // Never blocks on its own failure. Entry point: `node orchestrator-guard.mjs claudecode`.
 import { homedir, tmpdir } from 'node:os'
-import { basename, isAbsolute, join, resolve } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { expandHome, formatPreToolUse, harnessArg, isInside, isObject, packHome, parsePayload, projectRootOf, readStdin, simpleCommands, wordBase } from './hook-lib.mjs'
@@ -77,13 +77,19 @@ function claudeDir(env, home) {
 }
 
 // Whether the main session may touch `file` (absolute). `reading` widens the set.
-export function allowedPath(file, { cwd, root, scratch = '', env = process.env, home = homedir(), reading = false }) {
+export function allowedPath(file, { cwd, root, scratch = '', sessionId = '', env = process.env, home = homedir(), reading = false }) {
   const name = basename(file).toLowerCase()
   if (name === 'handoff.md' || name === 'status.md') return true
   if (scratch && isInside(file, scratch)) return true
-  // The scratchpad when the payload does not name it: <temp>/claude/.../scratchpad/...
-  const tmpClaude = join(env.CLAUDE_CODE_TMPDIR || tmpdir(), 'claude')
-  if (isInside(file, tmpClaude) && hasSeg(file, 'scratchpad')) return true
+  // The scratchpad when the payload does not name it: this session's own folder,
+  // <temp>/claude/<project>/<session_id>/scratchpad/... Another session's scratchpad is project content.
+  if (!scratch && sessionId) {
+    const tmpClaude = join(env.CLAUDE_CODE_TMPDIR || tmpdir(), 'claude')
+    if (isInside(file, tmpClaude)) {
+      const parts = segs(relative(tmpClaude, file))
+      if (parts.length >= 3 && parts[1] === sessionId && parts[2].toLowerCase() === 'scratchpad') return true
+    }
+  }
   // Claude Code's memory: <config>/projects/<project>/memory/...
   const projects = join(claudeDir(env, home), 'projects')
   if (isInside(file, projects) && hasSeg(file, 'memory')) return true
@@ -213,7 +219,8 @@ export function decide(payload, { env = process.env, home = homedir() } = {}) {
   const cwd = typeof payload.cwd === 'string' && payload.cwd ? payload.cwd : process.cwd()
   const root = projectRootOf(cwd, env, home)
   const scratch = typeof payload.scratchpad_dir === 'string' ? payload.scratchpad_dir : ''
-  if (shell) return shellDecision(String(input.command ?? ''), { cwd, root, scratch, env, home })
+  const sessionId = typeof payload.session_id === 'string' && /^[\w-]+$/.test(payload.session_id) ? payload.session_id : ''
+  if (shell) return shellDecision(String(input.command ?? ''), { cwd, root, scratch, sessionId, env, home })
   const raw = String(input.file_path ?? input.notebook_path ?? input.path ?? '')
   // Grep and Glob without a path search the working directory.
   const target = raw || (edit ? '' : cwd)
@@ -222,7 +229,7 @@ export function decide(payload, { env = process.env, home = homedir() } = {}) {
     : `orchestrator guard: the main session does not read or search project files. Give the question to ${EXPLORER}; it reads only coordination files, delegate results and its own scratchpad.`
   if (!target) return { decision: 'deny', reason: deny }
   const file = isAbsolute(target) ? resolve(target) : resolve(cwd, target)
-  if (allowedPath(file, { cwd, root, scratch, env, home, reading: !edit })) return null
+  if (allowedPath(file, { cwd, root, scratch, sessionId, env, home, reading: !edit })) return null
   return { decision: 'deny', reason: deny }
 }
 

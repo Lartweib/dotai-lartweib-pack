@@ -18,9 +18,10 @@ const home = mkdtempSync(join(tmpdir(), 'orch home '))
 const proj = mkdtempSync(join(tmpdir(), 'orch proj '))
 mkdirSync(join(proj, '.git'))
 const ENV = { DOTAI_DELEGATE_HOME: join(home, 'pack'), CLAUDE_CODE_TMPDIR: join(home, 'tmp') }
-const scratch = join(home, 'tmp', 'claude', 'x', 'y', 'scratchpad')
+const scratch = join(home, 'tmp', 'claude', 'x', 'sess1', 'scratchpad')
+const otherScratch = join(home, 'tmp', 'claude', 'x', 'sess2', 'scratchpad')
 
-const call = (tool_name, tool_input, extra = {}) => ({ tool_name, tool_input, cwd: proj, ...extra })
+const call = (tool_name, tool_input, extra = {}) => ({ tool_name, tool_input, cwd: proj, session_id: 'sess1', ...extra })
 const run = (payload, env = ENV) => decide(payload, { env, home })
 const denied = r => r?.decision === 'deny'
 
@@ -36,6 +37,18 @@ test('the main session cannot edit or write a project file', () => {
     assert.ok(denied(r), tool)
     assert.match(r.reason, /worker/, tool)
   }
+})
+
+test('only this session\'s scratchpad is a coordination path; a project under another one is guarded', () => {
+  for (const tool of ['Edit', 'Read']) {
+    const other = join(otherScratch, 'proj', 'src', 'a.js')
+    assert.ok(denied(run(call(tool, { file_path: other }))), `${tool} under another session's scratchpad`)
+    assert.ok(denied(run(call(tool, { file_path: other }, { scratchpad_dir: scratch }))), `${tool} with scratchpad_dir naming this session`)
+    assert.equal(run(call(tool, { file_path: join(otherScratch, 'a.js') }, { scratchpad_dir: otherScratch })), null, `${tool} under the payload scratchpad_dir`)
+    assert.equal(run(call(tool, { file_path: join(scratch, 'a.js') })), null, `${tool} under this session's derived scratchpad`)
+  }
+  // No session id and no scratchpad_dir: no scratchpad is allowed.
+  assert.ok(denied(run({ tool_name: 'Edit', tool_input: { file_path: join(scratch, 'a.js') }, cwd: proj })))
 })
 
 test('a subagent call passes: agent_id marks it, agent_type alone does not', () => {
