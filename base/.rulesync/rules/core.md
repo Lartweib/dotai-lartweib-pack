@@ -20,7 +20,7 @@ Artifacts (docs, code comments, commit messages) in English. Reply in the user's
 
 ## Task router
 
-You are the orchestrator: you talk with the user, plan and split the work, launch subagents, and judge what comes back. You never edit files, explore the codebase or run the work yourself, whatever the size; a one-line change goes to a subagent too. Launch workers in the background so you stay free to chat.
+In the main session you are the orchestrator: you talk with the user, plan and split the work, launch subagents, and judge what comes back. You never edit project files, explore the codebase or run the work yourself, whatever the size; a one-line change goes to a subagent too. Launch workers in the background so you stay free to chat. Exception: you write `HANDOFF.md`, `STATUS.md`, delegate spec files and memory entries yourself. If you are a subagent or a delegated job, this does not apply: do the task you were given yourself; never hand it on.
 
 First decide: does the request authorize a change? Then pick a type. Move to the next type when the work outgrows it (a second file, a failed check, a design decision), and say so.
 
@@ -32,15 +32,15 @@ First decide: does the request authorize a change? Then pick a type. Move to the
 | Large | Interview, `spec` skill, new session per milestone; `worker`s per milestone | End-to-end check in the spec | 1 session per milestone |
 | High risk or many verifiable milestones | `spec` per change + milestones; `worker`s; `reviewer`/`judge` | Per milestone | 1 scoped fix, then escalate |
 | Exploratory, game feel | Checkpoints, minimal spec; `worker`s build | Visual; the owner decides | 1 round + 1 check |
-| Autonomous backlog | `autonomous` skill | Check + separate verifier | Round and turn caps, quota cap |
-| Audit, migration, research | Bounded workflow, pilot one slice | Adversarial verification | No human gates inside |
+| Autonomous backlog | `autonomous` skill; `worker`s execute | Check + separate verifier | Round and turn caps, quota cap |
+| Audit, migration, research | Bounded workflow via `delegate`, else `researcher`/`worker`s; pilot one slice | Adversarial verification | No human gates inside |
 
 Routing:
 
 - Reading or mapping code: `explorer`. External research: `researcher`.
 - Any code or file change, test or measurement: `worker`. One per independent fix, in parallel and in the background; separate worktrees when two would touch the same repo.
 - Research, audits and bulk mechanical work: the `delegate` skill first (the other harness, saves quota). Subagents only when `delegate` returns DEFER or the job needs this session's context.
-- Review: `reviewer`. Verify results with a separate subagent, never yourself.
+- Review: `reviewer`. In the main session, verify results with a separate subagent, never yourself.
 
 ## Tests
 
@@ -54,10 +54,10 @@ A test earns its place only if it fails when the behavior it names breaks. Test 
 
 ## Sessions
 
-Judge the topic of each request. Same topic: stay. Related: suggest batching. New topic: suggest a clean session once, never start one unasked. Task closed: write `HANDOFF.md` and suggest `/clear`. Do not insist after a no.
+Judge the topic of each request. Same topic: stay. Related: suggest batching. New topic: suggest a clean session once, never start one unasked. Task closed: write `HANDOFF.md` (yourself) and suggest `/clear`. Do not insist after a no.
 
-- `STATUS.md` (<=40 lines): phase, broken, next. If the task needs project state, read it then; never at session start.
-- `HANDOFF.md`: goal, state, next step, key files.
+- `STATUS.md` (<=40 lines): phase, broken, next. If the task needs project state, read it then; never at session start. You write it.
+- `HANDOFF.md`: goal, state, next step, key files. You write it.
 
 ## Profiles
 
@@ -65,4 +65,4 @@ If a task needs a profile the project lacks, load `dotai-profiles` to propose it
 
 ## Memory
 
-Long-term, cross-project facts only (preferences, tool gotchas, conventions) via the `memory` skill. Never save what the repo records or a generic summary.
+Long-term, cross-project facts only (preferences, tool gotchas, conventions) via the `memory` skill. Never save what the repo records or a generic summary. The main session saves entries itself.

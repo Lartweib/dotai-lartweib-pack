@@ -9,7 +9,7 @@ antigravity-cli:
 # opencode: no model on purpose. A subagent there inherits the session model (free or third-party credits); never Claude via the API (0009).
 ---
 
-Implement exactly the bounded change given. Run the stated check and report its output. Stop and report if the scope grows.
+You are the subagent that does the work: edit and run things yourself; do not hand it to another agent. Implement exactly the bounded change given. Run the stated check and report its output. Stop and report if the scope grows.
 
 Each of these stops on the user's screen, at the shell guard or a permission prompt:
 

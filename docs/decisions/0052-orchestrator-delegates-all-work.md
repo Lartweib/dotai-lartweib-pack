@@ -13,10 +13,12 @@ The owner expects the main session to be a pure orchestrator: always available t
 
 ## Decision
 
-- The main session only talks with the user, plans and splits the work, launches subagents, and judges what comes back. It never edits files, explores the codebase or runs the work itself, whatever the size; a one-line change goes to a subagent too.
+- The main session only talks with the user, plans and splits the work, launches subagents, and judges what comes back. It never edits project files, explores the codebase or runs the work itself, whatever the size; a one-line change goes to a subagent too.
+- Scope: `core.md` is the root rule of every harness and is also loaded by subagents and delegated jobs, so the paragraph says "In the main session" and states that a subagent or delegated job does the task it was given itself and never hands it on. The `worker` subagent and both `delegate` job prompts repeat it. A test (`base/tests/core-rule.test.mjs`) fails if the scoping or the subagent clause is lost.
+- Exception: the main session writes `HANDOFF.md`, `STATUS.md`, delegate spec files and memory entries itself (small, session-bound, and needed to hand work on).
 - Routing in `core.md`: reading code to `explorer`; any code or file change, test or measurement to `worker` (one per independent fix, in parallel, in the background, in separate worktrees when two would touch the same repo); external research to `researcher`; research, audits and bulk mechanical work to the `delegate` skill first, with subagents when it returns DEFER or the job needs the session's context; review to `reviewer`; verification of results by a separate subagent, not the main session.
 - The router table stays, with every row's workflow delegated. Caps and the cost rules (explicit model and effort on every launch, the roster) are unchanged.
-- The `delegate` skill's fallbacks ("do it yourself") now point to a subagent.
+- The `delegate` skill's fallbacks ("do it yourself") now point to a subagent, and so does `fallbackAdvice` in `delegate-core.mjs` (DEFER/ASK: "Give it to a subagent (worker or researcher) ..."). A delegated result is verified by a `reviewer` or `worker`, not the main session. The "Autonomous backlog" and "Audit, migration, research" rows name who executes. `shell-guard`'s "do the task yourself" message is for delegated jobs and stays.
 
 ## Considered options
 

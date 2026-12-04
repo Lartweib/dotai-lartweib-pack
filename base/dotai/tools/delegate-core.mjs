@@ -316,7 +316,7 @@ function verdict(pool, quota, exhausted, cfg, now) {
 
 // Only the primary gets here (checkRoute). The work never moves on by itself: the primary does it
 // on the model its cost policy fits the task, or defers and tells the user (0009, 0050).
-const fallbackAdvice = primary => `Do it yourself in ${NAMES[primary] ?? primary} on the model the cost policy fits the task, or defer and tell the user.`
+const fallbackAdvice = primary => `Give it to a subagent (worker or researcher) on the model the cost policy fits the task, or defer and tell the user.`
 
 // ---------- agy's model catalog
 // agy runs only the ids `agy models` lists for the account, and it reports an unknown id as an
@@ -713,9 +713,9 @@ const READ_ONLY = new Set(['research', 'audit'])
 // the project and the folders the task names (--add-dir). 6 of 6 parallel runs passed after it.
 export function buildPrompt(jobDir, kind = 'research') {
   if (READ_ONLY.has(kind) || !KINDS.includes(kind)) {
-    return `Read spec.md in the job folder and do the task it describes. This is a read-only run: edit no file. Your final reply is the result: give it complete, as text; it is saved for you, so never write or look for result.md. You are the delegated worker: never open the delegate skill, its tools or other job files. Read only the files the task needs, inside the project unless the task names another path, with your file-reading tools, no shell commands: they are denied here. Any other read is denied and ends the run with no result. job folder: ${jobDir}`
+    return `Read spec.md in the job folder and do the task it describes. This is a read-only run: edit no file. Your final reply is the result: give it complete, as text; it is saved for you, so never write or look for result.md. You are the delegated worker: do the task yourself; never delegate it, and never open the delegate skill, its tools or other job files. Read only the files the task needs, inside the project unless the task names another path, with your file-reading tools, no shell commands: they are denied here. Any other read is denied and ends the run with no result. job folder: ${jobDir}`
   }
-  return `Read spec.md and do the task it describes. Write the complete result to result.md (UTF-8). Both files are in the job folder. Edit only what the task names, with your file-editing tools, not through the shell. Stop only processes you started, by their PID, never by name, and end them all before you finish. Never run git stash. Reply with one short line. job folder: ${jobDir}`
+  return `Read spec.md and do the task it describes. You are the delegated worker: do the task yourself; never delegate it. Write the complete result to result.md (UTF-8). Both files are in the job folder. Edit only what the task names, with your file-editing tools, not through the shell. Stop only processes you started, by their PID, never by name, and end them all before you finish. Never run git stash. Reply with one short line. job folder: ${jobDir}`
 }
 
 // Where the delegated agy reads its config. `dotai run` starts agy with
