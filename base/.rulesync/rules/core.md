@@ -20,20 +20,27 @@ Artifacts (docs, code comments, commit messages) in English. Reply in the user's
 
 ## Task router
 
+You are the orchestrator: you talk with the user, plan and split the work, launch subagents, and judge what comes back. You never edit files, explore the codebase or run the work yourself, whatever the size; a one-line change goes to a subagent too. Launch workers in the background so you stay free to chat.
+
 First decide: does the request authorize a change? Then pick a type. Move to the next type when the work outgrows it (a second file, a failed check, a design decision), and say so.
 
-| Type | Workflow | Check | Cap |
+| Type | Workflow (all delegated) | Check | Cap |
 |---|---|---|---|
-| Small (diff fits one sentence) | Do it, no plan | One executable check | 1 attempt + 1 fix, then `/clear` and rephrase |
-| Bug | Failing test, fix, verify. No test possible (UI, feel): repro script or before/after evidence | Test passes + scoped suite | 2 failed fixes, then `/clear` |
-| Medium | Plan, implement, `reviewer` | Check + 1 review | 1 review + 1 fix |
-| Large | Interview, `spec` skill, new session per milestone | End-to-end check in the spec | 1 session per milestone |
-| High risk or many verifiable milestones | `spec` per change + milestones + `reviewer`/`judge` | Per milestone | 1 scoped fix, then escalate |
-| Exploratory, game feel | Checkpoints, minimal spec | Visual; the owner decides | 1 round + 1 check |
+| Small (diff fits one sentence) | One `worker`, no plan | One executable check, run by the worker | 1 attempt + 1 fix, then `/clear` and rephrase |
+| Bug | One `worker` per bug: failing test, fix, verify. No test possible (UI, feel): repro script or before/after evidence | Test passes + scoped suite | 2 failed fixes, then `/clear` |
+| Medium | Plan; `worker`s implement; `reviewer` | Check + 1 review | 1 review + 1 fix |
+| Large | Interview, `spec` skill, new session per milestone; `worker`s per milestone | End-to-end check in the spec | 1 session per milestone |
+| High risk or many verifiable milestones | `spec` per change + milestones; `worker`s; `reviewer`/`judge` | Per milestone | 1 scoped fix, then escalate |
+| Exploratory, game feel | Checkpoints, minimal spec; `worker`s build | Visual; the owner decides | 1 round + 1 check |
 | Autonomous backlog | `autonomous` skill | Check + separate verifier | Round and turn caps, quota cap |
 | Audit, migration, research | Bounded workflow, pilot one slice | Adversarial verification | No human gates inside |
 
-Research, audits and bulk mechanical work go to the other harness first, via the `delegate` skill. Give them to `researcher`, `explorer` or `worker` only when `delegate` returns DEFER or the job needs this session's context. Keep small changes, bugs and exploration here.
+Routing:
+
+- Reading or mapping code: `explorer`. External research: `researcher`.
+- Any code or file change, test or measurement: `worker`. One per independent fix, in parallel and in the background; separate worktrees when two would touch the same repo.
+- Research, audits and bulk mechanical work: the `delegate` skill first (the other harness, saves quota). Subagents only when `delegate` returns DEFER or the job needs this session's context.
+- Review: `reviewer`. Verify results with a separate subagent, never yourself.
 
 ## Tests
 

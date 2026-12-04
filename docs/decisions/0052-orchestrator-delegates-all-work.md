@@ -1,0 +1,36 @@
+---
+status: accepted
+date: 2026-12-04
+tags: [router, orchestrator, subagents, rules]
+supersedes: []
+---
+
+# 0052 · The main session orchestrates and delegates all work
+
+## Context
+
+The owner expects the main session to be a pure orchestrator: always available to chat, with every piece of work sent to a subagent. In practice the main session did the work itself in every project. The cause was the rendered `core.md` rule, which said the opposite: the task router had the main session do Small changes ("Do it, no plan") and Bugs ("Failing test, fix, verify") itself, Medium was "Plan, implement, `reviewer`", and the delegation paragraph ended "Keep small changes, bugs and exploration here". Only research, audits and bulk work left the session. The design intent ([0004](0004-keep-1m-context-thin-orchestrator.md) thin orchestrator; [DESIGN](../DESIGN.md) "Claude Code is reserved for orchestrating, designing and judging") never reached the rules.
+
+## Decision
+
+- The main session only talks with the user, plans and splits the work, launches subagents, and judges what comes back. It never edits files, explores the codebase or runs the work itself, whatever the size; a one-line change goes to a subagent too.
+- Routing in `core.md`: reading code to `explorer`; any code or file change, test or measurement to `worker` (one per independent fix, in parallel, in the background, in separate worktrees when two would touch the same repo); external research to `researcher`; research, audits and bulk mechanical work to the `delegate` skill first, with subagents when it returns DEFER or the job needs the session's context; review to `reviewer`; verification of results by a separate subagent, not the main session.
+- The router table stays, with every row's workflow delegated. Caps and the cost rules (explicit model and effort on every launch, the roster) are unchanged.
+- The `delegate` skill's fallbacks ("do it yourself") now point to a subagent.
+
+## Considered options
+
+- **A (chosen):** state the orchestrator role in the always-on rule and delegate every row.
+- **B:** keep the router and add a "prefer subagents" line. Rejected (inferred): the table rows still said "Do it", and the rows won.
+- **C:** enforce it with a hook that blocks edits in the main session. Not chosen now; policy lives in rules first and a hook can follow if the rule is not enough ([0014](0014-base-principles-scripts-hooks-deny.md)).
+
+## Consequences
+
+- Good: a main context that stays clean and available to the user; independent fixes run in parallel.
+- Accepted cost: more subagent launches, each with startup cost and latency, even for a one-line change.
+- Pending: measure from the launch log whether the main session still edits files; the rules budget (<= 2,500 tokens, [0046](0046-split-always-on-budget.md)) is checked by `scripts/check.mjs`.
+
+## Evidence
+
+- [0004](0004-keep-1m-context-thin-orchestrator.md), [0020](0020-drop-sdd-lightweight-task-router.md), [0046](0046-split-always-on-budget.md).
+- The owner's report that the main session works in every project.

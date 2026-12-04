@@ -55,6 +55,7 @@ Links to engine records use their GitHub URL, `https://github.com/Lartweib/dotai
 | [0048](0048-versioning-and-release.md) | Versioning and release | accepted | 2026-11-19 |
 | [0049](0049-vercel-profile.md) | A `vercel` profile: CLI and skill, no MCP | accepted | 2026-11-19 |
 | [0050](0050-delegation-direction-as-user-configuration.md) | Delegation direction as user configuration (`primary`) | accepted | 2026-11-19 |
+| [0052](0052-orchestrator-delegates-all-work.md) | The main session orchestrates and delegates all work | accepted | 2026-12-04 |
 
 ## Superseded (history only)
 

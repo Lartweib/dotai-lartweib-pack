@@ -215,7 +215,7 @@ sequenceDiagram
 
 ## 4. Task router
 
-Classification in the base and one skill per type ([0020](decisions/0020-drop-sdd-lightweight-task-router.md), [0023](decisions/0023-workflows-by-task-type-v2.md)). Sessions-by-topic rule in [0024](decisions/0024-sessions-by-topic-clean-context.md). Quota caps in [0019](decisions/0019-quota-cap-by-who-is-in-charge.md).
+Classification in the base and one skill per type ([0020](decisions/0020-drop-sdd-lightweight-task-router.md), [0023](decisions/0023-workflows-by-task-type-v2.md)). Sessions-by-topic rule in [0024](decisions/0024-sessions-by-topic-clean-context.md). Quota caps in [0019](decisions/0019-quota-cap-by-who-is-in-charge.md). The main session only orchestrates: every type is executed by subagents (`explorer`, `worker`, `researcher`, `reviewer`) or by `delegate`, and the main session plans, splits and judges ([0052](decisions/0052-orchestrator-delegates-all-work.md)).
 
 ```mermaid
 flowchart TD
@@ -226,9 +226,9 @@ flowchart TD
   CLS{"Does it authorize a change?"}
   CLS -- "no" --> ANS["Answer or research, without editing"]
   CLS -- "yes" --> TYPE{"Type and risk"}
-  TYPE --> S1["Small change: direct prompt and one check"]
-  TYPE --> S2["Bug: failing test, fix, verify"]
-  TYPE --> S3["Medium change: plan, implement, fresh review"]
+  TYPE --> S1["Small change: one worker, one check"]
+  TYPE --> S2["Bug: one worker per bug: failing test, fix, verify"]
+  TYPE --> S3["Medium change: plan, workers implement, fresh review"]
   TYPE --> S4["Large feature: interview, SPEC.md, new session"]
   TYPE --> S5["High risk: per-change spec, milestones, fresh review"]
   TYPE --> S6["Exploratory: checkpoints and visual verification"]
