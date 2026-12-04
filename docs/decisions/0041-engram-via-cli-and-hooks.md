@@ -65,6 +65,10 @@ Only one Engram binary is installed: v1.20.0, built 2026-07-24. Its module path 
 
 [0042](0042-memory-save-policy.md) refines what is saved and when, and what `SessionStart` injects: preferences and pinned items, not recent context. The session summary moves to `PreCompact` only.
 
+## Update 2026-12-04: session continuity
+
+[0051](0051-session-continuity.md) extends the hooks: `memory-compact` also runs at `SessionEnd` and `Stop`, and `session-start` also injects the latest three session summaries of the project, still inside the ~300-token cap.
+
 ## Update 2026-11-02: the CLI has topic upserts
 
 Checked against engram v1.20.0 on a scratch store: `engram save --topic <family>/<slug>` replaces the earlier observation with the same topic, project and scope. The statements above about no topic-key upserts are wrong for this version; conflict detection and the judge remain MCP-only. The `memory` skill uses `--project global --scope personal --topic <family>/<slug>`.

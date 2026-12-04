@@ -46,3 +46,7 @@ The author keeps Engram as long-term memory. The problem is what gets saved and 
 
 - Measurement 3, 2026-11-01 (internal research, not published).
 - Review with the author, 2026-11-01.
+
+## Update 2026-12-04: session continuity
+
+[0051](0051-session-continuity.md) reverses two points: the session summary is now also saved at `SessionEnd` and `Stop` (not only `PreCompact`), and `SessionStart` also injects the latest three session summaries of the current project, not only preferences and pinned items.
