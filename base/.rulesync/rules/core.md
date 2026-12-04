@@ -35,7 +35,7 @@ First decide: does the request authorize a change? Then pick a type. Move to the
 | Autonomous backlog | `autonomous` skill; `worker`s execute | Check + separate verifier | Round and turn caps, quota cap |
 | Audit, migration, research | Bounded workflow via `delegate`, else `researcher`/`worker`s; pilot one slice | Adversarial verification | No human gates inside |
 
-Routing:
+Routing (main session only; a subagent does its own work):
 
 - Reading or mapping code: `explorer`. External research: `researcher`.
 - Any code or file change, test or measurement: `worker`. One per independent fix, in parallel and in the background; separate worktrees when two would touch the same repo.
@@ -54,10 +54,10 @@ A test earns its place only if it fails when the behavior it names breaks. Test 
 
 ## Sessions
 
-Judge the topic of each request. Same topic: stay. Related: suggest batching. New topic: suggest a clean session once, never start one unasked. Task closed: write `HANDOFF.md` (yourself) and suggest `/clear`. Do not insist after a no.
+Judge the topic of each request. Same topic: stay. Related: suggest batching. New topic: suggest a clean session once, never start one unasked. Main session only: when the task is closed, write `HANDOFF.md` yourself and suggest `/clear`. Do not insist after a no. Subagents never write `HANDOFF.md` or `STATUS.md`.
 
-- `STATUS.md` (<=40 lines): phase, broken, next. If the task needs project state, read it then; never at session start. You write it.
-- `HANDOFF.md`: goal, state, next step, key files. You write it.
+- `STATUS.md` (<=40 lines): phase, broken, next. If the task needs project state, read it then; never at session start. The main session writes it.
+- `HANDOFF.md`: goal, state, next step, key files. The main session writes it.
 
 ## Profiles
 

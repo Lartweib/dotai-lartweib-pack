@@ -19,6 +19,12 @@ test('the orchestrator role is scoped to the main session and subagents do their
   assert.match(core, /In the main session, verify results with a separate subagent/)
 })
 
+test('routing and handoff duties are scoped to the main session', () => {
+  assert.match(core, /Routing \(main session only[^)]*\)/)
+  assert.match(core, /Main session only:[^.]*HANDOFF\.md/)
+  assert.match(core, /Subagents never write `HANDOFF\.md` or `STATUS\.md`/)
+})
+
 test('the worker subagent is told it does the work itself', () => {
   assert.match(worker, /subagent that does the work[^.]*yourself[^.]*do not hand it to another agent/i)
 })
