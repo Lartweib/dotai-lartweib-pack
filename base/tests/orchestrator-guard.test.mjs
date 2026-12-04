@@ -50,8 +50,8 @@ test('the main session still writes its coordination files', () => {
   const ok = [
     join(proj, 'HANDOFF.md'),
     join(proj, 'STATUS.md'),
-    join(proj, 'docs', 'SPEC.md'),
-    join(proj, 'task-spec.md'),
+    join(proj, '.dotai', 'specs', 'task-spec.md'),
+    join(scratch, 'task-spec.md'),
     join(proj, '.dotai', 'jobs', '20261204-101010-ab12', 'spec.md'),
     join(scratch, 'notes.txt'),
     join(home, '.claude', 'projects', 'D--some-project', 'memory', 'MEMORY.md'),
@@ -61,6 +61,9 @@ test('the main session still writes its coordination files', () => {
   assert.equal(run(call('Write', { file_path: join(home, 'other', 'x.txt') }, { scratchpad_dir: join(home, 'other') })), null, 'payload scratchpad_dir')
   // Not a coordination file: a source file named like a doc, a path that only mentions memory.
   assert.ok(denied(run(call('Write', { file_path: join(proj, 'src', 'spec.js') }))))
+  // A spec file outside the scratchpad and .dotai/ is project content now.
+  assert.ok(denied(run(call('Write', { file_path: join(proj, 'docs', 'SPEC.md') }))))
+  assert.ok(denied(run(call('Write', { file_path: join(proj, 'task-spec.md') }))))
   assert.ok(denied(run(call('Write', { file_path: join(proj, 'memory', 'x.md') }))))
   assert.ok(denied(run(call('Write', { file_path: join(home, '.claude', 'settings.json') }))))
 })
@@ -85,8 +88,52 @@ test('the main session cannot read or search project files, but reads results an
 })
 
 test('other tools pass untouched', () => {
-  assert.equal(run(call('Bash', { command: 'git status' })), null)
   assert.equal(run(call('Agent', { subagent_type: 'worker' })), null)
+})
+
+const WORK = [
+  'cat README.md', 'head -n 5 src/a.js', 'tail util.js', 'type util.js', 'bat util.js', 'less util.js',
+  'sed -i s/a/b/ README.md', 'perl -pi -e s/a/b/ README.md', 'sed -n 1,5p util.js', 'awk {print} util.js',
+  'grep foo util.js', 'rg foo', 'rg foo src', 'grep -r foo', 'findstr foo util.js', 'Get-Content util.js',
+  'Select-String foo util.js', 'echo x > f.txt', 'echo x >> src/f.txt', 'git log | tee out.txt',
+  'mv a b', 'cp a b', 'rm -rf src', 'mkdir src', 'Remove-Item a.js', 'Set-Content a.js x',
+  'git add .', 'git commit -m x', 'git checkout main', 'git restore a', 'git merge x', 'git rebase main', 'git stash', 'git -C . reset --hard',
+  'npm install', 'npm test', 'npm run build', 'pnpm add x', 'yarn test', 'bun run x', 'npx vitest', 'pip install x',
+  'node script.mjs', 'node -e 1', 'python a.py', 'python -c 1', 'go test ./...', 'cargo build', 'pytest', 'make', 'dotnet build', 'godot --headless',
+  'git status && cat util.js', 'git log; rm a', 'echo $(cat util.js)', 'bash -c "cat util.js"',
+]
+const FREE = [
+  'git status', 'git log --oneline -5', 'git diff --stat', 'git fetch', 'git branch', 'git worktree list', 'git rev-parse HEAD', 'git stash list',
+  'gh pr view 21', 'gh pr checks', 'gh run list', 'gh issue view 3', 'dotai doctor', 'engram search x', 'engram context',
+  'ls -la', 'pwd', 'cd src', 'node "$DOTAI_TOOLS/delegate-backend.mjs" run --spec s.md', 'node --version', 'npm --version', 'python --version',
+  'git log | grep fix', 'git log | head -n 5', 'git diff --stat | tail -1', 'npm view x version',
+  'git status > /dev/null 2>&1', 'git status 2>&1', 'git status && gh pr list', 'cd src && git status',
+  'cat HANDOFF.md', 'cat .dotai/jobs/20261204-101010-ab12/result.md', `cat "${join(scratch, 'x.txt')}"`, `echo x > "${join(scratch, 'spec.md')}"`,
+  'echo x > .dotai/specs/s.md', 'sed -n 1,5p STATUS.md', 'mkdir .dotai/specs',
+]
+
+test('shell: work patterns are denied in the main session and name a disposable subagent', () => {
+  for (const command of WORK) {
+    for (const tool of ['Bash', 'PowerShell']) {
+      const r = run(call(tool, { command }))
+      assert.ok(denied(r), `${tool}: ${command}`)
+      assert.match(r.reason, /disposable `(worker|explorer)`/, command)
+    }
+  }
+  assert.match(run(call('Bash', { command: 'cat util.js' })).reason, /explorer/)
+  assert.match(run(call('Bash', { command: 'npm test' })).reason, /worker/)
+})
+
+test('shell: orchestration and coordination commands pass in the main session', () => {
+  for (const command of FREE) assert.equal(run(call('Bash', { command })), null, command)
+})
+
+test('shell: every work pattern passes in a subagent, a delegated child and with the escape hatch', () => {
+  for (const command of WORK) {
+    assert.equal(run(call('Bash', { command }, { agent_id: 'a1', agent_type: 'worker' })), null, command)
+    assert.equal(run(call('Bash', { command }), { ...ENV, DOTAI_ORCHESTRATOR: 'off' }), null, command)
+    assert.equal(run(call('Bash', { command }), { ...ENV, DOTAI_DELEGATE_CALLER: 'claudecode' }), null, command)
+  }
 })
 
 test('the escape hatch and a delegated child switch the guard off', () => {

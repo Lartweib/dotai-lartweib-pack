@@ -56,7 +56,7 @@
         { "matcher": "Bash|PowerShell", "command": "node \"${DOTAI_TOOLS}/shell-guard.mjs\" claudecode", "timeout": 10 },
         { "matcher": "Read", "command": "node \"${DOTAI_TOOLS}/read-guard.mjs\" claudecode", "timeout": 10 },
         { "matcher": "Agent|Task", "command": "node \"${DOTAI_TOOLS}/agent-guard.mjs\" claudecode", "timeout": 10 },
-        { "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob", "command": "node \"${DOTAI_TOOLS}/orchestrator-guard.mjs\" claudecode", "timeout": 10 }
+        { "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob|Bash|PowerShell", "command": "node \"${DOTAI_TOOLS}/orchestrator-guard.mjs\" claudecode", "timeout": 10 }
       ],
       "preCompact": [
         { "command": "node \"${DOTAI_TOOLS}/memory-compact.mjs\" claudecode", "timeout": 30 }
