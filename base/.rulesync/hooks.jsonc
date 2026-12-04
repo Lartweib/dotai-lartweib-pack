@@ -20,7 +20,9 @@
   //                  DOTAI_ORCHESTRATOR=off in the owner's environment. It shares the Read
   //                  matcher with read-guard: both run, a deny from either wins.
   //   session-start  Engram preferences (0041, 0042); dotai adds its own onboarding hook (0047)
-  //   memory-compact session summary to Engram (0042); agy has no PreCompact event
+  //   memory-compact session summary to Engram (0042, 0051): Claude Code's PreCompact, SessionEnd
+  //                  and Stop (throttled to one save per session every 10 minutes); agy has no
+  //                  PreCompact or SessionEnd event
   // OpenCode gets the guards only: its rulesync plugin (staged on 41.0.0, 2026-11-02, and on 43.9.2, 2026-11-19) runs sessionStart and
   // compaction commands with no stdin and drops their output, so neither hook could work there.
   // No shared "hooks": agy's SessionStart needs its own JSON output, and every other event
@@ -43,7 +45,9 @@
   // so agy commands carry no quotes and its tools path cannot hold spaces.
   //
   // Timeouts: the guards read a few small files (10 s covers a cold node start); session-start
-  // waits at most 8 s for `engram search`; memory-compact at most 20 s for `engram save`.
+  // waits at most 8 s for each engram read; memory-compact at most 20 s for `engram save`.
+  // SessionEnd's own budget is 1.5 s unless a hook declares a timeout, which raises it (up to
+  // 60 s; Claude Code hooks reference), so its 30 s is needed, not a cap.
   "version": 1,
   // Empty but required: rulesync 41.0.0 and 43.9.2 refuse a hooks file without a top-level "hooks" record.
   "hooks": {},
@@ -59,6 +63,12 @@
         { "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob|Bash|PowerShell", "command": "node \"${DOTAI_TOOLS}/orchestrator-guard.mjs\" claudecode", "timeout": 10 }
       ],
       "preCompact": [
+        { "command": "node \"${DOTAI_TOOLS}/memory-compact.mjs\" claudecode", "timeout": 30 }
+      ],
+      "sessionEnd": [
+        { "command": "node \"${DOTAI_TOOLS}/memory-compact.mjs\" claudecode", "timeout": 30 }
+      ],
+      "stop": [
         { "command": "node \"${DOTAI_TOOLS}/memory-compact.mjs\" claudecode", "timeout": 30 }
       ]
     }
