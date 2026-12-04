@@ -8,7 +8,7 @@ metadata:
 # delegate
 
 1. Pick the job: research, audit or bulk mechanical change. Not small changes, bugs or exploration.
-2. Write a self-contained spec file: target, change, constraints, what proves it done, and that every background process it starts ends before it finishes. Keep it in the project or your session scratchpad.
+2. Write a self-contained spec file: target, change, constraints, what proves it done, and that every background process it starts ends before it finishes. Keep it in the project's `.dotai/` or the session scratchpad.
 3. Run from the project folder:
 
    ```
@@ -24,9 +24,9 @@ metadata:
    - Up to three independent jobs: one `run` each, in parallel.
    - `--to opencode` with `provider/model`: occasional, never Claude models.
 4. Read the exit code and the one result line:
-   - 0 `OK`: read `result=FILE` and verify it with an executable check before reporting. A bad result gets one retry with feedback; then do it yourself.
+   - 0 `OK`: read `result=FILE`; have a `reviewer` or `worker` verify it with an executable check before reporting. A bad result gets one retry with feedback; then give it to a subagent.
    - 1 `FAIL`, 2 `REJECT`: fix the cause; do not loop.
-   - 3 `DEFER`: quota is out. Do it yourself on the model the cost policy fits the task, or defer and tell the user.
+   - 3 `DEFER`: quota is out. Give it to a subagent on the model the cost policy fits the task, or defer and tell the user.
    - 4 `ASK`: over the soft cap. Ask the user; rerun with `--over-cap` only on their yes.
 5. Workers that hand work to each other or need an orchestrator: run `node "${DOTAI_TOOLS}/delegate-backend.mjs" workers` and follow it. `status --watch` shows the launch tree.
 

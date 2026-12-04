@@ -20,20 +20,27 @@ Artifacts (docs, code comments, commit messages) in English. Reply in the user's
 
 ## Task router
 
+In the main session you are the orchestrator: you talk with the user, plan and split the work, launch subagents, and judge what comes back. You never edit project files, explore the codebase or run the work yourself, whatever the size; a one-line change goes to a subagent too. Launch workers in the background so you stay free to chat. Exception: you write `HANDOFF.md`, `STATUS.md`, delegate spec files and memory entries yourself. If you are a subagent or a delegated job, this does not apply: do the task you were given yourself; never hand it on.
+
 First decide: does the request authorize a change? Then pick a type. Move to the next type when the work outgrows it (a second file, a failed check, a design decision), and say so.
 
-| Type | Workflow | Check | Cap |
+| Type | Workflow (all delegated) | Check | Cap |
 |---|---|---|---|
-| Small (diff fits one sentence) | Do it, no plan | One executable check | 1 attempt + 1 fix, then `/clear` and rephrase |
-| Bug | Failing test, fix, verify. No test possible (UI, feel): repro script or before/after evidence | Test passes + scoped suite | 2 failed fixes, then `/clear` |
-| Medium | Plan, implement, `reviewer` | Check + 1 review | 1 review + 1 fix |
-| Large | Interview, `spec` skill, new session per milestone | End-to-end check in the spec | 1 session per milestone |
-| High risk or many verifiable milestones | `spec` per change + milestones + `reviewer`/`judge` | Per milestone | 1 scoped fix, then escalate |
-| Exploratory, game feel | Checkpoints, minimal spec | Visual; the owner decides | 1 round + 1 check |
-| Autonomous backlog | `autonomous` skill | Check + separate verifier | Round and turn caps, quota cap |
-| Audit, migration, research | Bounded workflow, pilot one slice | Adversarial verification | No human gates inside |
+| Small (diff fits one sentence) | One `worker`, no plan | One executable check, run by the worker | 1 attempt + 1 fix, then `/clear` and rephrase |
+| Bug | One `worker` per bug: failing test, fix, verify. No test possible (UI, feel): repro script or before/after evidence | Test passes + scoped suite | 2 failed fixes, then `/clear` |
+| Medium | Plan; `worker`s implement; `reviewer` | Check + 1 review | 1 review + 1 fix |
+| Large | Interview, `spec` skill, new session per milestone; `worker`s per milestone | End-to-end check in the spec | 1 session per milestone |
+| High risk or many verifiable milestones | `spec` per change + milestones; `worker`s; `reviewer`/`judge` | Per milestone | 1 scoped fix, then escalate |
+| Exploratory, game feel | Checkpoints, minimal spec; `worker`s build | Visual; the owner decides | 1 round + 1 check |
+| Autonomous backlog | `autonomous` skill; `worker`s execute | Check + separate verifier | Round and turn caps, quota cap |
+| Audit, migration, research | Bounded workflow via `delegate`, else `researcher`/`worker`s; pilot one slice | Adversarial verification | No human gates inside |
 
-Research, audits and bulk mechanical work go to the other harness first, via the `delegate` skill. Give them to `researcher`, `explorer` or `worker` only when `delegate` returns DEFER or the job needs this session's context. Keep small changes, bugs and exploration here.
+Routing (main session only; a subagent does its own work):
+
+- Reading or mapping code: `explorer`. External research: `researcher`.
+- Any code or file change, test or measurement: `worker`. One per independent fix, in parallel and in the background; separate worktrees when two would touch the same repo.
+- Research, audits and bulk mechanical work: the `delegate` skill first (the other harness, saves quota). Subagents only when `delegate` returns DEFER or the job needs this session's context.
+- Review: `reviewer`. In the main session, verify results with a separate subagent, never yourself.
 
 ## Tests
 
@@ -47,10 +54,10 @@ A test earns its place only if it fails when the behavior it names breaks. Test 
 
 ## Sessions
 
-Judge the topic of each request. Same topic: stay. Related: suggest batching. New topic: suggest a clean session once, never start one unasked. Task closed: write `HANDOFF.md` and suggest `/clear`. Do not insist after a no.
+Judge the topic of each request. Same topic: stay. Related: suggest batching. New topic: suggest a clean session once, never start one unasked. Main session only: when the task is closed, write `HANDOFF.md` yourself and suggest `/clear`. Do not insist after a no. Subagents never write `HANDOFF.md` or `STATUS.md`.
 
-- `STATUS.md` (<=40 lines): phase, broken, next. If the task needs project state, read it then; never at session start.
-- `HANDOFF.md`: goal, state, next step, key files.
+- `STATUS.md` (<=40 lines): phase, broken, next. If the task needs project state, read it then; never at session start. The main session writes it.
+- `HANDOFF.md`: goal, state, next step, key files. The main session writes it.
 
 ## Profiles
 
@@ -58,4 +65,4 @@ If a task needs a profile the project lacks, load `dotai-profiles` to propose it
 
 ## Memory
 
-Long-term, cross-project facts only (preferences, tool gotchas, conventions) via the `memory` skill. Never save what the repo records or a generic summary.
+Long-term, cross-project facts only (preferences, tool gotchas, conventions) via the `memory` skill. Never save what the repo records or a generic summary. The main session saves entries itself.

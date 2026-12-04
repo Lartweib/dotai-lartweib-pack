@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-import { checkTree, manifestVariants, manifestVersion, parseLsTree, privacyHits, tagProblems, tapFailures } from '../check.mjs'
+import { checkTree, manifestVariants, manifestVersion, parseLsTree, privacyHits, tagProblems, tapFailures, testCounts } from '../check.mjs'
 
 const MiB = 1024 * 1024
 const row = (mode, type, size, path) => `${mode} ${type} 0123456789abcdef0123456789abcdef01234567 ${String(size).padStart(7)}\t${path}`
@@ -143,4 +143,10 @@ test('tapFailures keeps each failing test with its error and first stack frame',
     { line: 'not ok 4 - no block', details: [] },
   ])
   assert.equal(tapFailures(tap.replace('    + []', Array.from({ length: 40 }, (_, i) => `    line ${i}`).join('\n')))[0].details.length, 15)
+})
+
+test('testCounts reads the TAP summary and returns null when it cannot (never NaN)', () => {
+  assert.deepEqual(testCounts('1..2\n# tests 391\n# suites 0\n# pass 390\n# fail 1\n'), { tests: 391, pass: 390, fail: 1 })
+  assert.equal(testCounts('ℹ tests 391\nℹ pass 391\nℹ fail 0\n'), null) // the spec reporter's summary
+  assert.equal(testCounts(undefined), null)
 })

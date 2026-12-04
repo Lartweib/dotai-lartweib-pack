@@ -1,0 +1,184 @@
+// Run: node --test base/tests/
+// Orchestrator guard (pack 0052): the main session may not edit or read project files; a
+// subagent (payload agent_id), a delegated child and the owner's escape hatch pass.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { decide } from '../dotai/tools/orchestrator-guard.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const GUARD = join(HERE, '..', 'dotai', 'tools', 'orchestrator-guard.mjs')
+
+const home = mkdtempSync(join(tmpdir(), 'orch home '))
+const proj = mkdtempSync(join(tmpdir(), 'orch proj '))
+mkdirSync(join(proj, '.git'))
+const ENV = { DOTAI_DELEGATE_HOME: join(home, 'pack'), CLAUDE_CODE_TMPDIR: join(home, 'tmp') }
+const scratch = join(home, 'tmp', 'claude', 'x', 'sess1', 'scratchpad')
+const otherScratch = join(home, 'tmp', 'claude', 'x', 'sess2', 'scratchpad')
+
+const call = (tool_name, tool_input, extra = {}) => ({ tool_name, tool_input, cwd: proj, session_id: 'sess1', ...extra })
+const run = (payload, env = ENV) => decide(payload, { env, home })
+const denied = r => r?.decision === 'deny'
+
+test('the main session cannot edit or write a project file', () => {
+  for (const [tool, input] of [
+    ['Edit', { file_path: join(proj, 'README.md'), old_string: 'a', new_string: 'b' }],
+    ['Write', { file_path: join(proj, 'src', 'a.js'), content: 'x' }],
+    ['MultiEdit', { file_path: join(proj, 'a.js'), edits: [] }],
+    ['NotebookEdit', { notebook_path: join(proj, 'n.ipynb'), new_source: 'x' }],
+    ['Edit', { file_path: 'relative.js' }],
+  ]) {
+    const r = run(call(tool, input))
+    assert.ok(denied(r), tool)
+    assert.match(r.reason, /worker/, tool)
+  }
+})
+
+test('only this session\'s scratchpad is a coordination path; a project under another one is guarded', () => {
+  for (const tool of ['Edit', 'Read']) {
+    const other = join(otherScratch, 'proj', 'src', 'a.js')
+    assert.ok(denied(run(call(tool, { file_path: other }))), `${tool} under another session's scratchpad`)
+    assert.ok(denied(run(call(tool, { file_path: other }, { scratchpad_dir: scratch }))), `${tool} with scratchpad_dir naming this session`)
+    assert.equal(run(call(tool, { file_path: join(otherScratch, 'a.js') }, { scratchpad_dir: otherScratch })), null, `${tool} under the payload scratchpad_dir`)
+    assert.equal(run(call(tool, { file_path: join(scratch, 'a.js') })), null, `${tool} under this session's derived scratchpad`)
+  }
+  // No session id and no scratchpad_dir: no scratchpad is allowed.
+  assert.ok(denied(run({ tool_name: 'Edit', tool_input: { file_path: join(scratch, 'a.js') }, cwd: proj })))
+})
+
+test('a subagent call passes: agent_id marks it, agent_type alone does not', () => {
+  const edit = { file_path: join(proj, 'README.md') }
+  assert.equal(run(call('Edit', edit, { agent_id: 'a0b2650dfc3fbd03d', agent_type: 'worker' })), null)
+  assert.equal(run(call('Read', edit, { agent_id: 'a0b2650dfc3fbd03d', agent_type: 'explorer' })), null)
+  // `claude --agent x` sets agent_type in the main session: still the orchestrator.
+  assert.ok(denied(run(call('Edit', edit, { agent_type: 'worker' }))))
+})
+
+test('the main session still writes its coordination files', () => {
+  const ok = [
+    join(proj, 'HANDOFF.md'),
+    join(proj, 'STATUS.md'),
+    join(proj, '.dotai', 'specs', 'task-spec.md'),
+    join(scratch, 'task-spec.md'),
+    join(proj, '.dotai', 'jobs', '20261204-101010-ab12', 'spec.md'),
+    join(scratch, 'notes.txt'),
+    join(home, '.claude', 'projects', 'D--some-project', 'memory', 'MEMORY.md'),
+    join(home, 'pack', 'specs', 'task.md'),
+  ]
+  for (const f of ok) assert.equal(run(call('Write', { file_path: f })), null, f)
+  assert.equal(run(call('Write', { file_path: join(home, 'other', 'x.txt') }, { scratchpad_dir: join(home, 'other') })), null, 'payload scratchpad_dir')
+  // Not a coordination file: a source file named like a doc, a path that only mentions memory.
+  assert.ok(denied(run(call('Write', { file_path: join(proj, 'src', 'spec.js') }))))
+  // A spec file outside the scratchpad and .dotai/ is project content now.
+  assert.ok(denied(run(call('Write', { file_path: join(proj, 'docs', 'SPEC.md') }))))
+  assert.ok(denied(run(call('Write', { file_path: join(proj, 'task-spec.md') }))))
+  assert.ok(denied(run(call('Write', { file_path: join(proj, 'memory', 'x.md') }))))
+  assert.ok(denied(run(call('Write', { file_path: join(home, '.claude', 'settings.json') }))))
+})
+
+test('the main session cannot read or search project files, but reads results and coordination files', () => {
+  const r = run(call('Read', { file_path: join(proj, 'util.js') }))
+  assert.ok(denied(r))
+  assert.match(r.reason, /explorer/)
+  assert.ok(denied(run(call('Grep', { pattern: 'foo' }))), 'Grep with no path searches the project')
+  assert.ok(denied(run(call('Grep', { pattern: 'foo', path: join(proj, 'src') }))))
+  assert.ok(denied(run(call('Glob', { pattern: '**/*.js' }))))
+  const ok = [
+    join(proj, '.dotai', 'jobs', '20261204-101010-ab12', 'result.md'),
+    join(home, 'pack', 'jobs', '20261204-101010-ab12', 'result.md'),
+    join(proj, 'HANDOFF.md'),
+    join(scratch, 'spec.md'),
+    join(home, '.claude', 'projects', 'p', 'tool-results', 'out.txt'),
+    join(proj, '.claude', 'skills', 'x', 'SKILL.md'),
+  ]
+  for (const f of ok) assert.equal(run(call('Read', { file_path: f })), null, f)
+  assert.equal(run(call('Grep', { pattern: 'x', path: join(proj, '.dotai', 'jobs') })), null)
+})
+
+test('other tools pass untouched', () => {
+  assert.equal(run(call('Agent', { subagent_type: 'worker' })), null)
+})
+
+const WORK = [
+  'cat README.md', 'head -n 5 src/a.js', 'tail util.js', 'type util.js', 'bat util.js', 'less util.js',
+  'sed -i s/a/b/ README.md', 'perl -pi -e s/a/b/ README.md', 'sed -n 1,5p util.js', 'awk {print} util.js',
+  'grep foo util.js', 'rg foo', 'rg foo src', 'grep -r foo', 'findstr foo util.js', 'Get-Content util.js',
+  'Select-String foo util.js', 'echo x > f.txt', 'echo x >> src/f.txt', 'git log | tee out.txt',
+  'mv a b', 'cp a b', 'rm -rf src', 'mkdir src', 'Remove-Item a.js', 'Set-Content a.js x',
+  'git add .', 'git commit -m x', 'git checkout main', 'git restore a', 'git merge x', 'git rebase main', 'git stash', 'git -C . reset --hard',
+  'npm install', 'npm test', 'npm run build', 'pnpm add x', 'yarn test', 'bun run x', 'npx vitest', 'pip install x',
+  'node script.mjs', 'node -e 1', 'python a.py', 'python -c 1', 'go test ./...', 'cargo build', 'pytest', 'make', 'dotnet build', 'godot --headless',
+  'git status && cat util.js', 'git log; rm a', 'echo $(cat util.js)', 'bash -c "cat util.js"',
+]
+const FREE = [
+  'git status', 'git log --oneline -5', 'git diff --stat', 'git fetch', 'git branch', 'git worktree list', 'git rev-parse HEAD', 'git stash list',
+  'gh pr view 21', 'gh pr checks', 'gh run list', 'gh issue view 3', 'dotai doctor', 'engram search x', 'engram context',
+  'ls -la', 'pwd', 'cd src', 'node "$DOTAI_TOOLS/delegate-backend.mjs" run --spec s.md', 'node --version', 'npm --version', 'python --version',
+  'git log | grep fix', 'git log | head -n 5', 'git diff --stat | tail -1', 'npm view x version',
+  'git status > /dev/null 2>&1', 'git status 2>&1', 'git status && gh pr list', 'cd src && git status',
+  'cat HANDOFF.md', 'cat .dotai/jobs/20261204-101010-ab12/result.md', `cat "${join(scratch, 'x.txt')}"`, `echo x > "${join(scratch, 'spec.md')}"`,
+  'echo x > .dotai/specs/s.md', 'sed -n 1,5p STATUS.md', 'mkdir .dotai/specs',
+]
+
+test('shell: work patterns are denied in the main session and name a disposable subagent', () => {
+  for (const command of WORK) {
+    for (const tool of ['Bash', 'PowerShell']) {
+      const r = run(call(tool, { command }))
+      assert.ok(denied(r), `${tool}: ${command}`)
+      assert.match(r.reason, /disposable `(worker|explorer)`/, command)
+    }
+  }
+  assert.match(run(call('Bash', { command: 'cat util.js' })).reason, /explorer/)
+  assert.match(run(call('Bash', { command: 'npm test' })).reason, /worker/)
+})
+
+test('shell: orchestration and coordination commands pass in the main session', () => {
+  for (const command of FREE) assert.equal(run(call('Bash', { command })), null, command)
+})
+
+test('shell: every work pattern passes in a subagent, a delegated child and with the escape hatch', () => {
+  for (const command of WORK) {
+    assert.equal(run(call('Bash', { command }, { agent_id: 'a1', agent_type: 'worker' })), null, command)
+    assert.equal(run(call('Bash', { command }), { ...ENV, DOTAI_ORCHESTRATOR: 'off' }), null, command)
+    assert.equal(run(call('Bash', { command }), { ...ENV, DOTAI_DELEGATE_CALLER: 'claudecode' }), null, command)
+  }
+})
+
+test('the escape hatch and a delegated child switch the guard off', () => {
+  const edit = call('Edit', { file_path: join(proj, 'README.md') })
+  assert.ok(denied(run(edit)))
+  assert.equal(run(edit, { ...ENV, DOTAI_ORCHESTRATOR: 'off' }), null)
+  assert.equal(run(edit, { ...ENV, DOTAI_ORCHESTRATOR: 'OFF' }), null)
+  assert.ok(denied(run(edit, { ...ENV, DOTAI_ORCHESTRATOR: 'on' })))
+  assert.equal(run(edit, { ...ENV, DOTAI_DELEGATE_CALLER: 'claudecode' }), null)
+  assert.equal(run(edit, { ...ENV, DOTAI_DELEGATE_CALLER: '' }), null)
+})
+
+test('the hook process: deny output in Claude Code form, allow prints nothing, bad payloads fail open', () => {
+  const env = { ...process.env, ...ENV }
+  delete env.DOTAI_ORCHESTRATOR
+  delete env.DOTAI_DELEGATE_CALLER
+  const spawn = (input, e = env) => spawnSync(process.execPath, [GUARD, 'claudecode'], { input, env: e, encoding: 'utf8', timeout: 20000 })
+  const payload = o => JSON.stringify({ cwd: proj, hook_event_name: 'PreToolUse', ...o })
+
+  const d = spawn(payload({ tool_name: 'Edit', tool_input: { file_path: join(proj, 'README.md') } }))
+  assert.equal(JSON.parse(d.stdout).hookSpecificOutput.permissionDecision, 'deny')
+
+  const sub = spawn(payload({ tool_name: 'Edit', tool_input: { file_path: join(proj, 'README.md') }, agent_id: 'a1', agent_type: 'worker' }))
+  assert.equal(sub.stdout, '')
+
+  const off = spawn(payload({ tool_name: 'Edit', tool_input: { file_path: join(proj, 'README.md') } }), { ...env, DOTAI_ORCHESTRATOR: 'off' })
+  assert.equal(off.stdout, '')
+
+  for (const bad of ['', 'not json', '[]', '{"tool_name":"Edit"}', '{"tool_name":7,"tool_input":"x"}']) {
+    const r = spawn(bad)
+    assert.equal(r.status, 0, bad)
+    // An Edit with no path is denied (nothing to allow); anything unparseable prints nothing.
+    if (bad !== '{"tool_name":"Edit"}') assert.equal(r.stdout, '', bad)
+  }
+})

@@ -31,3 +31,7 @@ The sources do not record additional consequences.
 ## Evidence
 
 - Internal research (not published): the author's own usage audit.
+
+## Update 2026-12-04: thin orchestrator in the rules
+
+The thin-orchestrator mode now reaches the always-on rules: the main session delegates all work, including small changes and bugs. See [0052](0052-orchestrator-delegates-all-work.md).

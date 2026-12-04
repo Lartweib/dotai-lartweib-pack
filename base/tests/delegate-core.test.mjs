@@ -222,14 +222,15 @@ test('hard cap in autonomous work: over the threshold defers, approval or not (0
 test('an exhausted secondary defers; the primary may do the task itself on the model the cost policy fits (0050)', () => {
   const cc = decide({ job: job(), quota: unknown, exhausted: { gemini: NOW + 1000 }, cfg: DEFAULTS, mode: 'interactive', overCap: true, now: NOW })
   assert.equal(cc.action, 'defer')
-  assert.match(cc.reason, /Claude Code.*cost policy/)
+  assert.match(cc.reason, /subagent.*cost policy/)
+  assert.doesNotMatch(cc.reason, /yourself/)
   assert.doesNotMatch(cc.reason, /Sonnet|Haiku/)
   const agyJob = job({ from: 'agy', target: 'claudecode', model: 'sonnet', effort: 'default' })
   const agyCfg = { ...DEFAULTS, primary: 'agy' }
   const hub = decide({ job: agyJob, quota: unknown, exhausted: { claude: NOW + 1000 }, cfg: agyCfg, mode: 'interactive', now: NOW })
   assert.equal(hub.action, 'defer')
   assert.equal(hub.pool, 'claude')
-  assert.match(hub.reason, /in agy .*cost policy/)
+  assert.match(hub.reason, /subagent.*cost policy/)
   assert.doesNotMatch(hub.reason, /Sonnet|Haiku|fall back/)
   const q = { ...unknown, claude: { h5: 90, d7: 10, fresh: true } }
   assert.equal(decide({ job: agyJob, quota: q, cfg: agyCfg, mode: 'interactive', now: NOW }).action, 'ask', 'claude5h threshold')
@@ -478,6 +479,9 @@ test('read-only kinds run agy in plan mode and OpenCode without --auto; code kee
   assert.equal(mode(buildArgs('agy', d, 'p', { ...DEFAULTS, agyMode: 'auto' }, jobDir, cwd, 'code')), 'auto', 'auto stays selectable')
   assert.ok(buildArgs('opencode', oc, 'p', cfg, jobDir, cwd, 'code').includes('--auto'))
   assert.match(buildPrompt(jobDir, 'code'), /Write the complete result to result\.md/)
+  for (const kind of ['research', 'code']) {
+    assert.match(buildPrompt(jobDir, kind), /delegated worker: do the task yourself; never delegate it/, kind)
+  }
   assert.match(buildPrompt(jobDir, 'code'), /by their PID, never by name.*Never run git stash/)
   for (const kind of ['research', 'code']) {
     assert.match(buildPrompt(jobDir, kind), /job folder: .+$/)

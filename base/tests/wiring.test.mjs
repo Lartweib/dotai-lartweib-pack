@@ -49,6 +49,11 @@ test('each harness gets its guards with its own tool names', () => {
   assert.equal(find('claudecode', 'preToolUse', 'shell-guard').matcher, 'Bash|PowerShell')
   assert.equal(find('claudecode', 'preToolUse', 'read-guard').matcher, 'Read')
   assert.equal(find('claudecode', 'preToolUse', 'agent-guard').matcher, 'Agent|Task')
+  // The orchestrator guard (0052) is Claude Code only: no other harness has a subagent signal.
+  const orch = new RegExp(`^(${find('claudecode', 'preToolUse', 'orchestrator-guard').matcher})$`)
+  for (const t of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Read', 'Grep', 'Glob', 'Bash', 'PowerShell']) assert.match(t, orch, t)
+  for (const t of ['Agent', 'WebFetch']) assert.doesNotMatch(t, orch, t)
+  for (const h of ['opencode', 'antigravity-cli']) assert.equal(find(h, 'preToolUse', 'orchestrator-guard'), undefined, h)
   assert.equal(find('opencode', 'preToolUse', 'shell-guard').matcher, 'bash')
   assert.equal(find('opencode', 'preToolUse', 'read-guard').matcher, '^read$')
   assert.equal(find('antigravity-cli', 'preToolUse', 'shell-guard').matcher, 'run_command')

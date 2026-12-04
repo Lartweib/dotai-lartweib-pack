@@ -70,7 +70,7 @@ test('a quota error marks the pool exhausted, and the next run defers without ca
     assert.match(r.out, /^delegate \S+ DEFER .*gemini.*exhausted/m)
     const again = runTool(TOOL, base(s), sb, { ...CC, FAKE_AGY: 'ok' })
     assert.equal(again.code, 3)
-    assert.match(again.out, /Claude Code .*cost policy/)
+    assert.match(again.out, /subagent.*cost policy/)
     assert.doesNotMatch(again.out, /Sonnet|Haiku/)
     assert.equal(sb.calls().length, 1)
   } finally {
@@ -501,7 +501,7 @@ test('a Claude quota error marks the claude pool; the agy primary does the task 
     const s = spec(sb)
     const r = runTool(TOOL, toClaude(s), sb, { FAKE_CLAUDE: 'quota' })
     assert.equal(r.code, 3, r.out + r.err)
-    assert.match(r.out, /DEFER .*claude pool exhausted.*in agy .*cost policy/)
+    assert.match(r.out, /DEFER .*claude pool exhausted.*subagent.*cost policy/)
     assert.doesNotMatch(r.out, /Sonnet|Haiku/)
     assert.equal(runTool(TOOL, toClaude(s), sb).code, 3, 'the next run defers without calling claude')
     assert.equal(sb.calls().length, 1)
