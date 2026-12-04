@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.2.1...v0.3.0) (2026-12-04)
+
+
+### Features
+
+* **memory:** give each new session the latest session summaries of its project ([#20](https://github.com/Lartweib/dotai-lartweib-pack/issues/20)) ([6d8c148](https://github.com/Lartweib/dotai-lartweib-pack/commit/6d8c14854787e265904c1f3f6183d26441f7a7df))
+* **rules:** make the main session a pure orchestrator, enforced by a guard ([#21](https://github.com/Lartweib/dotai-lartweib-pack/issues/21)) ([9261b56](https://github.com/Lartweib/dotai-lartweib-pack/commit/9261b560abedf82c4b9bcb594203f3a82f4f26eb))
+
 ## [0.2.1](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.2.0...v0.2.1) (2026-11-23)
 
 
