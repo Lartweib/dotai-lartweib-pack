@@ -1,24 +1,29 @@
-// PreCompact: saves the session summary to Engram before the context is compacted (pack 0041,
-// 0042: the summary is written only here, not at every session end, and the model runs no
-// ritual). The summary is built from the transcript, without a model: the first prompt (the
-// goal), the latest prompts, the files edited and the last assistant message, capped at about
-// 500 tokens. Saved with `engram save --type session_summary`, keyed by `--topic
-// session-summary/<session id>` so a second compaction of the same session updates it.
-// Claude Code sends { session_id, transcript_path, cwd, trigger }. OpenCode gets no compaction
-// hook from the pack (base hooks.jsonc): the plugin rulesync 41.0.0 renders for it (and 43.9.2, staged 2026-11-19) registers only
-// the tool guards and session.created (checked in the installed plugin, OpenCode 2.0.30,
-// 2026-11-19); a payload without a transcript saves nothing. agy has no PreCompact event.
+// Session summary to Engram, so a new session knows what earlier ones worked on (pack 0041, 0042,
+// 0051). Saved by three Claude Code hooks: PreCompact (before the context is compacted), SessionEnd
+// (exit, /clear, /resume) and Stop (after a turn, at most every STOP_EVERY_MS per session: the
+// fallback for a session that ends without SessionEnd, such as a closed terminal). The model runs
+// no ritual. The summary is built from the transcript, without a model: Claude Code's latest
+// session recap (its own one-line "where it stands", written when the user steps away), the first
+// prompt (the goal), the latest prompts, the files edited and the last assistant message, capped
+// at about 500 tokens. The recap goes first, so a search preview shows it. Saved with `engram save
+// --type session_summary`, keyed by `--topic session-summary/<session id>` so every later save of
+// the same session updates it in place. session-start.mjs injects the latest ones.
+// Claude Code sends { session_id, transcript_path, cwd, hook_event_name, trigger | reason }.
+// OpenCode gets no such hook from the pack (base hooks.jsonc): the plugin rulesync renders for it
+// registers only the tool guards and session.created (OpenCode 2.0.30, 2026-11-19); a payload
+// without a transcript saves nothing. agy has no PreCompact or SessionEnd event, and its
+// transcripts are SQLite, not JSONL.
 // The project name follows Engram's own detection (engramProject).
 // Secrets never reach the store: every text is redacted (redact) before it is saved, and files
 // the secrets list denies (deny-paths.*.txt, hook-lib denyMatcher) are left out of the list.
 // A summary that cannot be saved is recorded in <pack home>/hook-errors.log, which the next
 // session start reports in one line (hook-lib recordHookError).
 // Never fails the hook. Entry point: `node memory-compact.mjs <harness>`.
-import { openSync, readSync, readFileSync, closeSync, statSync } from 'node:fs'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { cliInvocation, denyMatcher, findOnPath, parsePayload, projectRootOf, readStdin, recordHookError, runCapped } from './hook-lib.mjs'
+import { cliInvocation, denyMatcher, findOnPath, packHome, parsePayload, projectRootOf, readStdin, recordHookError, runCapped } from './hook-lib.mjs'
 
 // The project name as Engram detects it (engramProject): Engram 1.20.0's mem_current_project
 // took the origin remote's repository name, then the git root's directory name, then the working
@@ -60,6 +65,8 @@ const MAX_SUMMARY = 2000
 const RECENT_PROMPTS = 5
 const MAX_FILES = 12
 const SAVE_TIMEOUT_MS = 20000
+const HEAD_BYTES = 1 << 20
+const STOP_EVERY_MS = 10 * 60 * 1000
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'edit', 'write'])
 
 const R = '[redacted]'
@@ -99,10 +106,30 @@ const texts = content =>
 // Builds the summary from transcript JSONL; '' when the session has no prompt worth saving.
 // `isDenied(absPath)` leaves a file out of the edited list. Every text is redacted before it is
 // clipped, so a cut never leaves half a secret behind.
-export function summarize(jsonl, { root = null, sessionId = '', trigger = '', isDenied = () => false } = {}) {
+// A prompt the user typed: not a meta entry, not the compaction summary, not a command or tag.
+const isPrompt = e => e?.type === 'user' && !e.isMeta && !e.isCompactSummary
+const promptTexts = e => texts(e?.message?.content).filter(t => t.trim() && !t.trim().startsWith('<'))
+
+// The first prompt in a transcript's head: the goal of a session longer than the tail read.
+export function firstPrompt(jsonl) {
+  for (const raw of String(jsonl).split(/\r?\n/)) {
+    let e
+    try {
+      e = JSON.parse(raw)
+    } catch {
+      continue
+    }
+    const t = isPrompt(e) ? promptTexts(e)[0] : ''
+    if (t) return t
+  }
+  return ''
+}
+
+export function summarize(jsonl, { root = null, sessionId = '', event = '', goal = '', isDenied = () => false } = {}) {
   const prompts = []
   const files = []
   let last = ''
+  let recap = ''
   for (const raw of String(jsonl).split(/\r?\n/)) {
     if (!raw.trim()) continue
     let e
@@ -112,8 +139,12 @@ export function summarize(jsonl, { root = null, sessionId = '', trigger = '', is
       continue
     }
     const content = e?.message?.content
-    if (e?.type === 'user' && !e.isMeta) {
-      for (const t of texts(content)) if (t.trim() && !t.trim().startsWith('<')) prompts.push(redact(t))
+    // Claude Code's session recap: a system entry, one line, its opt-out hint at the end.
+    if (e?.type === 'system' && e.subtype === 'away_summary' && typeof e.content === 'string') {
+      const t = e.content.replace(/\s*\(turn off recaps in \/config\)\s*$/i, '').trim()
+      if (t) recap = redact(t)
+    } else if (isPrompt(e)) {
+      for (const t of promptTexts(e)) prompts.push(redact(t))
     } else if (e?.type === 'assistant') {
       const said = texts(content).filter(t => t.trim())
       if (said.length) last = redact(said[said.length - 1])
@@ -122,7 +153,9 @@ export function summarize(jsonl, { root = null, sessionId = '', trigger = '', is
         if (!f) continue
         const abs = isAbsolute(String(f)) || !root ? String(f) : resolve(root, String(f))
         if (isDenied(abs)) continue
-        const shown = (root ? relative(root, String(f)) : String(f)).replaceAll('\\', '/')
+        const rel = root ? relative(root, abs) : String(f)
+        if (root && (isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`))) continue // outside the project
+        const shown = rel.replaceAll('\\', '/')
         const i = files.indexOf(shown)
         if (i >= 0) files.splice(i, 1)
         files.push(shown)
@@ -130,14 +163,26 @@ export function summarize(jsonl, { root = null, sessionId = '', trigger = '', is
     }
   }
   if (!prompts.length) return ''
-  const lines = [`Session ${sessionId.slice(0, 8) || '?'} compacted${trigger ? ` (${trigger})` : ''} on ${new Date().toISOString().slice(0, 10)}.`]
-  lines.push(`Goal: ${clip(prompts[0], 300)}`)
+  const lines = []
+  if (recap) lines.push(`Recap: ${clip(recap, 400)}`)
+  lines.push(`Goal: ${clip(goal ? redact(goal) : prompts[0], 300)}`)
   const recent = prompts.slice(1).slice(-RECENT_PROMPTS)
   if (recent.length) lines.push('Recent prompts:', ...recent.map(p => `- ${clip(p, 180)}`))
   if (files.length) lines.push(`Files edited: ${files.slice(-MAX_FILES).join(', ')}`)
   if (last) lines.push(`Last state: ${clip(last, 400)}`)
+  lines.push(`Session ${sessionId.slice(0, 8) || '?'}${event ? `, ${event}` : ''}, ${new Date().toISOString().slice(0, 10)}.`)
   const out = redact(lines.join('\n'))
   return out.length > MAX_SUMMARY ? `${out.slice(0, MAX_SUMMARY - 1)}…` : out
+}
+
+function readHead(file, len = HEAD_BYTES) {
+  const buf = Buffer.alloc(len)
+  const fd = openSync(file, 'r')
+  try {
+    return buf.toString('utf8', 0, readSync(fd, buf, 0, len, 0))
+  } finally {
+    closeSync(fd)
+  }
 }
 
 function readTail(file) {
@@ -155,22 +200,61 @@ function readTail(file) {
   return text
 }
 
+// How the summary names the moment it was saved.
+export function eventLabel(p) {
+  const name = String(p.hook_event_name ?? '')
+  if (name === 'SessionEnd') return `ended${p.reason ? ` (${p.reason})` : ''}`
+  if (name === 'Stop') return 'in progress'
+  return `compacted${p.trigger ? ` (${p.trigger})` : ''}`
+}
+
+// Stop fires after every turn; its save is throttled per session. The last save times live in
+// <pack home>/session-saves.json, pruned after two days.
+const savesFile = env => join(packHome(env), 'session-saves.json')
+function readSaves(env) {
+  try {
+    const o = JSON.parse(readFileSync(savesFile(env), 'utf8'))
+    return o && typeof o === 'object' && !Array.isArray(o) ? o : {}
+  } catch {
+    return {}
+  }
+}
+export function stopIsDue(sessionId, now = Date.now(), env = process.env) {
+  const last = Number(readSaves(env)[sessionId])
+  return !(last > 0 && now - last < STOP_EVERY_MS)
+}
+function noteSave(sessionId, now = Date.now(), env = process.env) {
+  try {
+    const saves = Object.fromEntries(Object.entries(readSaves(env)).filter(([, t]) => now - Number(t) < 2 * 24 * 3600 * 1000))
+    saves[sessionId] = now
+    const file = savesFile(env)
+    mkdirSync(dirname(file), { recursive: true })
+    const tmp = `${file}.${process.pid}.tmp`
+    writeFileSync(tmp, JSON.stringify(saves))
+    renameSync(tmp, file)
+  } catch {}
+}
+
 async function main() {
   const parsed = parsePayload(await readStdin())
   const p = parsed.payload
   try {
     const transcript = String(p.transcript_path ?? '')
     if (!transcript) return
+    const sessionId = String(p.session_id ?? '')
+    const isStop = p.hook_event_name === 'Stop'
+    if (isStop && (!sessionId || !stopIsDue(sessionId))) return
     let jsonl
+    let goal = ''
     try {
       jsonl = readTail(transcript)
+      if (statSync(transcript).size > MAX_TRANSCRIPT_BYTES) goal = firstPrompt(readHead(transcript))
     } catch {
       return
     }
     const root = projectRootOf(parsed.cwd) ?? parsed.cwd
-    const sessionId = String(p.session_id ?? '')
     const deny = denyMatcher(parsed.cwd)
-    const summary = summarize(jsonl, { root, sessionId, trigger: String(p.trigger ?? ''), isDenied: f => deny.match(f).matched })
+    const summary = summarize(jsonl, { root, sessionId, event: eventLabel(p), goal, isDenied: f => deny.match(f).matched })
     if (!summary) return
     const bin = findOnPath('engram')
     if (!bin) return fail('engram is not on PATH')
@@ -180,12 +264,13 @@ async function main() {
     const inv = cliInvocation(bin, args)
     const r = await runCapped(inv.file, inv.args, { cwd: root, timeoutMs: SAVE_TIMEOUT_MS, verbatim: inv.verbatim, maxBytes: 64 * 1024 })
     if (r.code !== 0) fail(`engram save failed (${r.error ?? `exit ${r.code}`})`)
+    else if (sessionId) noteSave(sessionId)
   } catch (e) {
     fail(e.message)
   }
 }
 
-// Stderr goes nowhere visible in a PreCompact hook, so the reason is also kept for the next
+// Stderr goes nowhere visible in these hooks, so the reason is also kept for the next
 // session start.
 function fail(reason) {
   process.stderr.write(`memory: ${reason}; the session summary was not saved.\n`)

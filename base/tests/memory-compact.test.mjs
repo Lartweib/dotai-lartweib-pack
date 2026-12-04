@@ -1,6 +1,6 @@
 // Run: node --test base/tests/
-// PreCompact session summary (pack 0041, 0042): built from the transcript and saved with the
-// Engram CLI. The fake CLI on PATH keeps the real store untouched.
+// Session summary (pack 0041, 0042, 0051): built from the transcript and saved with the Engram
+// CLI at PreCompact, SessionEnd and a throttled Stop. The fake CLI on PATH keeps the real store untouched.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { engramProject, redact, summarize } from '../dotai/tools/memory-compact.mjs'
+import { engramProject, firstPrompt, redact, summarize } from '../dotai/tools/memory-compact.mjs'
 import { fakeEngram } from './fake-engram.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -245,5 +245,58 @@ test('a summary that could not be saved is recorded for the next session start',
   } finally {
     rmSync(s.base, { recursive: true, force: true })
     rmSync(failing.dir, { recursive: true, force: true })
+  }
+})
+
+test('the recap leads the summary; the compaction summary is no prompt; files outside the project are left out', () => {
+  const root = join(tmpdir(), 'proj r')
+  const jsonl = [
+    line({ type: 'user', isCompactSummary: true, message: { content: 'This session is being continued from a previous conversation...' } }),
+    line({ type: 'user', message: { content: 'Ship the save fix' } }),
+    line({ type: 'system', subtype: 'away_summary', content: 'Old recap.' }),
+    line({
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'tool_use', name: 'Edit', input: { file_path: join(root, 'src', 'save.gd') } },
+          { type: 'tool_use', name: 'Write', input: { file_path: join(tmpdir(), 'scratch', 'notes.md') } },
+          { type: 'text', text: 'Done.' },
+        ],
+      },
+    }),
+    line({ type: 'system', subtype: 'away_summary', content: 'The save fix is merged; next is the release. (turn off recaps in /config)' }),
+  ].join('\n')
+  const s = summarize(jsonl, { root, sessionId: 'abcdef123456', event: 'ended (clear)' })
+  assert.equal(s.split('\n')[0], 'Recap: The save fix is merged; next is the release.', 'the latest recap, first, without its hint')
+  assert.doesNotMatch(s, /Old recap|being continued/)
+  assert.match(s, /Goal: Ship the save fix/)
+  assert.match(s, /^Files edited: src\/save\.gd$/m)
+  assert.match(s, /Session abcdef12, ended \(clear\)/)
+  assert.match(summarize(jsonl, { root, goal: 'The real first prompt' }), /Goal: The real first prompt/, 'a long session takes its goal from the head')
+  const head = [line({ type: 'user', isMeta: true, message: { content: 'meta' } }), line({ type: 'user', message: { content: 'first ask' } })].join('\n')
+  assert.equal(firstPrompt(head), 'first ask')
+})
+
+test('SessionEnd always saves; Stop saves at most once every ten minutes per session', () => {
+  const s = setup()
+  const fake = fakeEngram()
+  try {
+    const run = (event, id, extra = {}) => runHook({ hook_event_name: event, session_id: id, transcript_path: s.t, cwd: s.root, ...extra }, 'claudecode', fake.env)
+    const saves = () => fake.calls().filter(c => c[0] === 'save')
+    assert.equal(run('Stop', 'st1').status, 0)
+    assert.equal(saves().length, 1, 'the first Stop saves')
+    assert.match(saves()[0][2], /Session st1, in progress/)
+    assert.equal(run('Stop', 'st1').stdout, '', 'a Stop hook prints nothing')
+    assert.equal(saves().length, 1, 'a second Stop within ten minutes does not save')
+    run('Stop', 'st2')
+    assert.equal(saves().length, 2, 'the throttle is per session')
+    run('SessionEnd', 'st1', { reason: 'prompt_input_exit' })
+    assert.equal(saves().length, 3, 'SessionEnd is never throttled')
+    const last = saves()[2]
+    assert.match(last[2], /ended \(prompt_input_exit\)/)
+    assert.equal(last[last.indexOf('--topic') + 1], 'session-summary/st1', 'the same key: the save updates the session in place')
+  } finally {
+    rmSync(s.base, { recursive: true, force: true })
+    rmSync(fake.dir, { recursive: true, force: true })
   }
 })

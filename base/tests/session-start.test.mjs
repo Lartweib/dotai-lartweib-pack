@@ -42,7 +42,7 @@ test('Claude Code gets plain text with the preferences only, read-only and cappe
     assert.doesNotMatch(r.stdout, /dotai-analyze|dotai-profiles|onboard|applied profiles/i, 'no onboarding line in a project without profiles')
     assert.match(r.stdout, /pref line/)
     assert.ok(r.stdout.length < 1600, `capped: ${r.stdout.length}`)
-    const calls = fake.calls()
+    const calls = fake.calls().filter(c => c[0] !== 'context')
     assert.equal(calls.length, 1)
     assert.equal(calls[0][0], 'search')
     assert.ok(calls[0].includes('--type') && calls[0].includes('preference'))
@@ -67,6 +67,56 @@ test('agy gets injectSteps JSON; a resumed session gets nothing new', () => {
     assert.equal(resumed.stdout, '')
     const compacted = runHook({ source: 'compact', cwd: p.root }, 'claudecode', env)
     assert.match(compacted.stdout, /prefers brief answers/, 'preferences come back after compaction')
+  } finally {
+    rmSync(p.base, { recursive: true, force: true })
+    rmSync(fake.dir, { recursive: true, force: true })
+  }
+})
+
+// `engram context` (v1.20.0 shape): sections, then entries "- [type] **Title**: body", a body
+// running over several lines, newest first.
+const CONTEXT = [
+  '## Memory from Previous Sessions',
+  '',
+  '### Recent Sessions',
+  '- **my game** (2026-12-01 10:00:00) [3 observations]',
+  '',
+  '### Recent Observations',
+  '- [session_summary] **Session summary: my game 2026-12-03**: Recap: Inventory save fix merged; next is the release.',
+  'Goal: fix the save bug',
+  '- [decision] **Use Godot 4.5**: not a session',
+  '- [session_summary] **Session summary: my game 2026-12-02**: Goal: add the shop',
+  '- [session_summary] **Session summary: my game 2026-12-01**: Goal: set up CI',
+  '- [session_summary] **Session summary: my game 2026-11-30**: Goal: the oldest one',
+  '',
+].join('\n')
+
+test('a new session gets the latest session summaries of its project, newest first; resume, compaction and no project get none', () => {
+  const p = project()
+  const fake = fakeEngram({ out: 'prefers brief answers\n', context: CONTEXT })
+  try {
+    const env = { ...fake.env, USERPROFILE: p.home, HOME: p.home }
+    const r = runHook({ source: 'startup', cwd: join(p.root, 'src') }, 'claudecode', env)
+    assert.equal(r.status, 0)
+    const recent = r.stdout.slice(r.stdout.indexOf('Recent sessions in my game'))
+    assert.match(recent, /^Recent sessions in my game/)
+    const order = ['2026-12-03: Recap: Inventory save fix merged', 'Goal: fix the save bug', '2026-12-02: Goal: add the shop', '2026-12-01: Goal: set up CI'].map(t => recent.indexOf(t))
+    assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), `newest first, bodies kept: ${recent}`)
+    assert.doesNotMatch(recent, /Godot|the oldest one/, 'only session summaries, at most three')
+    assert.match(r.stdout, /prefers brief answers/, 'the preferences still come')
+    assert.deepEqual(fake.calls().find(c => c[0] === 'context'), ['context', 'my game'], "the project as Engram names it")
+    const agy = runHook({ conversationId: 'c', workspacePaths: [p.root] }, 'antigravity', env)
+    assert.match(JSON.parse(agy.stdout).injectSteps[0].systemMessage.systemMessage, /2026-12-03: Recap/)
+    for (const source of ['resume', 'compact']) {
+      assert.doesNotMatch(runHook({ source, cwd: p.root }, 'claudecode', env).stdout, /Recent sessions/, source)
+    }
+    // Under the (scratch) home, so the walk up stops there; the home itself holds .dotai.
+    const outside = join(p.home, 'not a project')
+    mkdirSync(outside, { recursive: true })
+    mkdirSync(join(p.home, '.dotai'))
+    for (const cwd of [outside, p.home]) {
+      assert.doesNotMatch(runHook({ source: 'startup', cwd }, 'claudecode', env).stdout, /Recent sessions/, cwd)
+    }
   } finally {
     rmSync(p.base, { recursive: true, force: true })
     rmSync(fake.dir, { recursive: true, force: true })
