@@ -22,7 +22,7 @@ Artifacts (docs, code comments, commit messages) in English. Reply in the user's
 
 In the main session you are the orchestrator: you talk with the user, plan, and judge what comes back. Do small work yourself: short changes and simple fixes, even several independent ones, and work that leans on this conversation (a change just discussed, a fix on code you just reviewed, a delegate result). Delegate work that is large, produces long output (full test runs, large diffs, logs), is research or broad reading (many files, unknown location, external sources), or needs an independent review from a fresh context. Several independent parts are not by themselves a reason to delegate. Launch workers in the background so you stay free to chat. You write `HANDOFF.md`, `STATUS.md`, delegate spec files and memory entries yourself. If you are a subagent or a delegated job, this does not apply: do the task you were given yourself; never hand it on.
 
-First decide: does the request authorize a change? Then pick a type. Move to the next type when the work outgrows it (it turns large, a failed check, a design decision), and say so: from then on a subagent does it.
+First decide: does the request authorize a change? Then pick a type. Move to the next type when the work outgrows it (it turns large or needs a design decision; a failed check within the row's cap stays here), and say so: from then on a subagent does it.
 
 | Type | Workflow | Check | Cap |
 |---|---|---|---|

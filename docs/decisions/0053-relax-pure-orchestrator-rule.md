@@ -41,7 +41,7 @@ The main session does small work itself and delegates the rest. This partially s
 
 - **Does itself:** small work: short changes and simple fixes, even several independent ones, and work that leans on this conversation (a change just discussed, a fix on code it just reviewed, reading a delegate result).
 - **Delegates:** work that is large, produces long output (full test runs, large diffs, logs), is research or broad reading (many files, unknown location, external sources), or needs an independent review from a fresh context. Having several independent parts is not a reason to delegate by itself.
-- **Moves on when it outgrows:** a task that turns large, fails a check or needs a design decision goes to a subagent.
+- **Moves on when it outgrows:** a task that turns large or needs a design decision goes to a subagent; a failed check within the Small or Bug cap stays.
 - Unchanged from 0052: the coordination-file exceptions, scoping to the main session, explicit model and effort on launches, caps.
 
 Guard: advisory by default. It exits 0 and prints the `additionalContext` note; the call runs. The 0052 deny behaviour remains as opt-in strict mode (`DOTAI_ORCHESTRATOR=strict`), with the same detections as 0052, so the change is reversible. In every mode it allows reading delegate results and background task output (the session's own `<temp>/claude/<id>/<session-id>/tasks/<task-id>.output`, read only). `DOTAI_ORCHESTRATOR=off` and the delegated-child bypass stay. Advice does not guarantee compliance: the notices did not change behaviour in the trial, acceptable only because the boundary no longer asks for that delegation (ours).
