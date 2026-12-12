@@ -1,6 +1,8 @@
 // Run: node --test base/tests/
-// Orchestrator guard (pack 0052): the main session may not edit or read project files; a
-// subagent (payload agent_id), a delegated child and the owner's escape hatch pass.
+// Orchestrator guard (packs 0052, 0053). Strict mode (DOTAI_ORCHESTRATOR=strict) is the 0052 rule:
+// the main session may not edit or read project files. The default is advisory (0053): the call
+// runs, and a call that signals broad reading or long output gets a one-line note. A subagent
+// (payload agent_id), a delegated child and the owner's `off` pass in every mode.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -17,7 +19,10 @@ const GUARD = join(HERE, '..', 'dotai', 'tools', 'orchestrator-guard.mjs')
 const home = mkdtempSync(join(tmpdir(), 'orch home '))
 const proj = mkdtempSync(join(tmpdir(), 'orch proj '))
 mkdirSync(join(proj, '.git'))
-const ENV = { DOTAI_DELEGATE_HOME: join(home, 'pack'), CLAUDE_CODE_TMPDIR: join(home, 'tmp') }
+const BASE_ENV = { DOTAI_DELEGATE_HOME: join(home, 'pack'), CLAUDE_CODE_TMPDIR: join(home, 'tmp') }
+// The tests below that name the 0052 rule run in strict mode, the opt-in that keeps it.
+const ENV = { ...BASE_ENV, DOTAI_ORCHESTRATOR: 'strict' }
+const ADVISORY = BASE_ENV
 const scratch = join(home, 'tmp', 'claude', 'x', 'sess1', 'scratchpad')
 const otherScratch = join(home, 'tmp', 'claude', 'x', 'sess2', 'scratchpad')
 
@@ -103,11 +108,10 @@ test('the main session cannot read or search project files, but reads results an
 test('strict mode: the main session reads its own background task output, and nothing else under temp', () => {
   const tasks = join(home, 'tmp', 'claude', 'x', 'sess1', 'tasks')
   const out = join(tasks, 'bq3k9z.output')
-  const strict = { ...ENV, DOTAI_ORCHESTRATOR: 'strict' }
   // A background task's output file is what the model is told to read.
-  assert.equal(run(call('Read', { file_path: out }), strict), null)
-  assert.equal(run(call('Bash', { command: `cat "${out}"` }), strict), null)
-  assert.equal(run(call('Bash', { command: `tail -n 20 "${out}"` }), strict), null)
+  assert.equal(run(call('Read', { file_path: out })), null)
+  assert.equal(run(call('Bash', { command: `cat "${out}"` })), null)
+  assert.equal(run(call('Bash', { command: `tail -n 20 "${out}"` })), null)
   // Narrow: reads only, own session only, one level, .output only; no traversal, no writes.
   const sep = process.platform === 'win32' ? '\\' : '/'
   const refused = [
@@ -121,16 +125,16 @@ test('strict mode: the main session reads its own background task output, and no
     join(proj, 'tasks', 'bq3k9z.output'),
   ]
   for (const f of refused) {
-    assert.ok(denied(run(call('Read', { file_path: f }), strict)), `Read ${f}`)
-    assert.ok(denied(run(call('Bash', { command: `cat "${f}"` }), strict)), `cat ${f}`)
+    assert.ok(denied(run(call('Read', { file_path: f }))), `Read ${f}`)
+    assert.ok(denied(run(call('Bash', { command: `cat "${f}"` }))), `cat ${f}`)
   }
-  assert.ok(denied(run(call('Grep', { pattern: 'x', path: join(home, 'tmp', 'claude') }), strict)), 'the whole temp folder')
-  assert.ok(denied(run(call('Edit', { file_path: out }), strict)), 'Edit')
-  assert.ok(denied(run(call('Write', { file_path: out }), strict)), 'Write')
-  assert.ok(denied(run(call('Bash', { command: `echo x > "${out}"` }), strict)), 'redirect into it')
-  assert.ok(denied(run(call('Bash', { command: `rm "${out}"` }), strict)), 'rm')
+  assert.ok(denied(run(call('Grep', { pattern: 'x', path: join(home, 'tmp', 'claude') }))), 'the whole temp folder')
+  assert.ok(denied(run(call('Edit', { file_path: out }))), 'Edit')
+  assert.ok(denied(run(call('Write', { file_path: out }))), 'Write')
+  assert.ok(denied(run(call('Bash', { command: `echo x > "${out}"` }))), 'redirect into it')
+  assert.ok(denied(run(call('Bash', { command: `rm "${out}"` }))), 'rm')
   // A variable the guard cannot resolve stays denied.
-  assert.ok(denied(run(call('Bash', { command: 'cat "$TASK_OUTPUT"' }), strict)), 'unresolvable variable')
+  assert.ok(denied(run(call('Bash', { command: 'cat "$TASK_OUTPUT"' }))), 'unresolvable variable')
 })
 
 test('other tools pass untouched', () => {
@@ -187,19 +191,77 @@ test('the escape hatch and a delegated child switch the guard off', () => {
   assert.ok(denied(run(edit)))
   assert.equal(run(edit, { ...ENV, DOTAI_ORCHESTRATOR: 'off' }), null)
   assert.equal(run(edit, { ...ENV, DOTAI_ORCHESTRATOR: 'OFF' }), null)
-  assert.ok(denied(run(edit, { ...ENV, DOTAI_ORCHESTRATOR: 'on' })))
   assert.equal(run(edit, { ...ENV, DOTAI_DELEGATE_CALLER: 'claudecode' }), null)
   assert.equal(run(edit, { ...ENV, DOTAI_DELEGATE_CALLER: '' }), null)
 })
 
-test('the hook process: deny output in Claude Code form, allow prints nothing, bad payloads fail open', () => {
+test('advisory mode (the default) never denies: it runs the call and advises only on broad or long-output calls', () => {
+  const noted = [
+    ['Grep', { pattern: 'foo' }],
+    ['Grep', { pattern: 'foo', path: join(proj, 'src') }],
+    ['Glob', { pattern: '**/*.js' }],
+    ['Bash', { command: 'rg foo' }],
+    ['Bash', { command: 'rg foo src' }],
+    ['Bash', { command: 'grep -r foo .' }],
+    ['PowerShell', { command: 'Select-String foo util.js' }],
+    ['Bash', { command: 'npm test' }],
+    ['Bash', { command: 'node script.mjs' }],
+    ['Bash', { command: 'pytest' }],
+    ['Bash', { command: 'cargo build' }],
+    ['Bash', { command: 'git status && npm run build' }],
+  ]
+  for (const [tool, input] of noted) {
+    for (const env of [ADVISORY, { ...ADVISORY, DOTAI_ORCHESTRATOR: 'on' }]) {
+      const r = run(call(tool, input), env)
+      assert.equal(r?.decision, 'advise', `${tool} ${JSON.stringify(input)}`)
+      assert.ok(!r.reason.includes('\n'), 'one line')
+      assert.match(r.reason, /worker|explorer/)
+    }
+  }
+  // Small work passes without a word: single-file reads and edits, file and git changes.
+  const quiet = [
+    ['Read', { file_path: join(proj, 'util.js') }],
+    ['Edit', { file_path: join(proj, 'README.md') }],
+    ['Write', { file_path: join(proj, 'src', 'a.js') }],
+    ['MultiEdit', { file_path: join(proj, 'a.js') }],
+    ['Bash', { command: 'cat util.js' }],
+    ['Bash', { command: 'head -n 5 src/a.js' }],
+    ['Bash', { command: 'sed -n 1,5p util.js' }],
+    ['Bash', { command: 'echo x > f.txt' }],
+    ['Bash', { command: 'mv a b && cp a c' }],
+    ['Bash', { command: 'sed -i s/a/b/ README.md' }],
+    ['Bash', { command: 'git add . && git commit -m x' }],
+    ['PowerShell', { command: 'Set-Content a.js x' }],
+    ['Bash', { command: 'git status' }],
+    ['Agent', { subagent_type: 'worker' }],
+  ]
+  for (const [tool, input] of quiet) assert.equal(run(call(tool, input), ADVISORY), null, `${tool} ${JSON.stringify(input)}`)
+  // Coordination and result paths never get a note, in either mode.
+  assert.equal(run(call('Grep', { pattern: 'x', path: join(proj, '.dotai', 'jobs') }), ADVISORY), null)
+})
+
+test('advisory mode: a subagent, a delegated child and `off` get nothing', () => {
+  for (const [tool, input] of [['Grep', { pattern: 'foo' }], ['Bash', { command: 'npm test' }]]) {
+    assert.equal(run(call(tool, input, { agent_id: 'a1', agent_type: 'worker' }), ADVISORY), null, tool)
+    assert.equal(run(call(tool, input), { ...ADVISORY, DOTAI_DELEGATE_CALLER: 'claudecode' }), null, tool)
+    assert.equal(run(call(tool, input), { ...ADVISORY, DOTAI_ORCHESTRATOR: 'off' }), null, tool)
+  }
+})
+
+test('advisory mode reads a background task output without a note', () => {
+  const out = join(home, 'tmp', 'claude', 'x', 'sess1', 'tasks', 'bq3k9z.output')
+  assert.equal(run(call('Read', { file_path: out }), ADVISORY), null)
+  assert.equal(run(call('Bash', { command: `rg error "${out}"` }), ADVISORY), null)
+})
+
+test('the hook process, strict: deny output in Claude Code form, allow prints nothing, bad payloads fail open', () => {
   const env = { ...process.env, ...ENV }
-  delete env.DOTAI_ORCHESTRATOR
   delete env.DOTAI_DELEGATE_CALLER
   const spawn = (input, e = env) => spawnSync(process.execPath, [GUARD, 'claudecode'], { input, env: e, encoding: 'utf8', timeout: 20000 })
   const payload = o => JSON.stringify({ cwd: proj, hook_event_name: 'PreToolUse', ...o })
 
   const d = spawn(payload({ tool_name: 'Edit', tool_input: { file_path: join(proj, 'README.md') } }))
+  assert.equal(d.status, 0)
   assert.equal(JSON.parse(d.stdout).hookSpecificOutput.permissionDecision, 'deny')
 
   const sub = spawn(payload({ tool_name: 'Edit', tool_input: { file_path: join(proj, 'README.md') }, agent_id: 'a1', agent_type: 'worker' }))
@@ -214,4 +276,41 @@ test('the hook process: deny output in Claude Code form, allow prints nothing, b
     // An Edit with no path is denied (nothing to allow); anything unparseable prints nothing.
     if (bad !== '{"tool_name":"Edit"}') assert.equal(r.stdout, '', bad)
   }
+})
+
+test('the hook process, advisory: exit 0 with an additionalContext note in Claude Code form, nothing for small calls, nothing elsewhere', () => {
+  const env = { ...process.env, ...ADVISORY }
+  delete env.DOTAI_ORCHESTRATOR
+  delete env.DOTAI_DELEGATE_CALLER
+  const spawn = (harness, input, e = env) => spawnSync(process.execPath, [GUARD, harness], { input, env: e, encoding: 'utf8', timeout: 20000 })
+  const payload = o => JSON.stringify({ cwd: proj, hook_event_name: 'PreToolUse', ...o })
+  const big = payload({ tool_name: 'Bash', tool_input: { command: 'npm test' } })
+
+  const r = spawn('claudecode', big)
+  assert.equal(r.status, 0)
+  const out = JSON.parse(r.stdout)
+  assert.deepEqual(Object.keys(out), ['hookSpecificOutput'])
+  assert.equal(out.hookSpecificOutput.hookEventName, 'PreToolUse')
+  assert.equal(typeof out.hookSpecificOutput.additionalContext, 'string')
+  assert.equal(out.hookSpecificOutput.permissionDecision, undefined, 'the call is not denied')
+
+  for (const small of [
+    payload({ tool_name: 'Edit', tool_input: { file_path: join(proj, 'README.md') } }),
+    payload({ tool_name: 'Read', tool_input: { file_path: join(proj, 'util.js') } }),
+    payload({ tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }),
+    payload({ tool_name: 'Bash', tool_input: { command: 'npm test' }, agent_id: 'a1', agent_type: 'worker' }),
+  ]) {
+    const s = spawn('claudecode', small)
+    assert.equal(s.status, 0)
+    assert.equal(s.stdout, '')
+  }
+  assert.equal(spawn('claudecode', big, { ...env, DOTAI_ORCHESTRATOR: 'off' }).stdout, '')
+  assert.equal(JSON.parse(spawn('claudecode', big, { ...env, DOTAI_ORCHESTRATOR: 'strict' }).stdout).hookSpecificOutput.permissionDecision, 'deny')
+  // agy and OpenCode have no verified way to show a note on an allowed call: allowed silently.
+  for (const h of ['antigravity', 'opencode']) {
+    const x = spawn(h, big)
+    assert.equal(x.status, 0, h)
+    assert.equal(x.stdout, '', h)
+  }
+  for (const bad of ['', 'not json', '[]']) assert.equal(spawn('claudecode', bad).stdout, '', bad)
 })

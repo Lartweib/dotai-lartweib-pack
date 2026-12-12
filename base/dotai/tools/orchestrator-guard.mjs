@@ -1,12 +1,18 @@
-// PreToolUse guard that keeps the main session an orchestrator (pack 0052). Claude Code only.
-//   The aim is context hygiene, not lockdown: the main session should not do work itself, even
-//   small work, and fill its context; a disposable subagent does it. So:
-//   - file edits (Edit, Write, MultiEdit, NotebookEdit) and project reads and searches (Read,
-//     Grep, Glob) are denied, with the subagent to use;
-//   - shell commands (Bash, PowerShell) pass by default; only the WORK patterns in SHELL_WORK
-//     below are denied (file changes, content dumps of project files, tests, builds and scripts).
-//   A subagent's calls pass. The lists are a nudge for a cooperative model, not a security
-//   boundary: a determined command gets around them.
+// PreToolUse guard that nudges the main session to delegate large work (packs 0052, 0053). Claude Code only.
+//   The aim is context hygiene, not lockdown. The main session does small work itself and
+//   delegates work that is large, long-output, research or broad reading (0053). Modes, from
+//   DOTAI_ORCHESTRATOR in the environment Claude Code starts with:
+//   - advisory (default): the call runs. For a call that signals broad reading or long output
+//     (Grep, Glob, content searches and test, build, script and package runs in the shell) the
+//     hook exits 0 and prints a one-line additionalContext note. Single-file reads, edits, file
+//     changes and git changes get no notice. No state is kept, so nothing counts calls.
+//   - strict (`strict`): the 0052 rule. File edits (Edit, Write, MultiEdit, NotebookEdit) and
+//     project reads and searches (Read, Grep, Glob) are denied, with the subagent to use; shell
+//     commands (Bash, PowerShell) pass by default and only the WORK patterns in SHELL_WORK below
+//     are denied (file changes, content dumps of project files, tests, builds and scripts).
+//   - `off`: silent.
+//   A subagent's calls pass in every mode. The lists are a nudge for a cooperative model, not a
+//   security boundary: a determined command gets around them.
 // The signal: Claude Code adds `agent_id` (and `agent_type`) to a hook payload only when the
 //   hook fires inside a subagent (hooks reference, "agent_id and agent_type"; real payloads,
 //   Claude Code 2.1.336: a main-session Read has neither, an `explorer` subagent's Read carries
@@ -17,7 +23,8 @@
 //   HANDOFF.md and STATUS.md; anything under the project's `.dotai/` (delegate specs); the session
 //   scratchpad (specs too); Claude Code's memory directories; the delegate job folders and pack home.
 //   Reads also pass anywhere under a `.claude` or `.dotai` directory (skills, plans, persisted
-//   tool results, config) and under the user's `~/.claude` and `~/.dotai`.
+//   tool results, config) and under the user's `~/.claude` and `~/.dotai`, and this session's
+//   background task output files (<temp>/claude/<id>/<session_id>/tasks/<task>.output).
 //   The same sets decide a shell command's file arguments and redirection targets.
 // Escape hatch, the owner's: DOTAI_ORCHESTRATOR=off in the environment Claude Code starts with.
 //   The hook inherits Claude Code's environment, so a command the model runs cannot change it.
@@ -34,6 +41,10 @@ const SHELL_TOOLS = new Set(['Bash', 'PowerShell'])
 
 const WORKER = 'a disposable `worker` subagent (Agent, subagent_type worker, model sonnet)'
 const EXPLORER = 'a disposable `explorer` subagent (Agent, subagent_type explorer, model haiku)'
+
+// The advisory note (one line): a nudge to delegate if the work is large, not an order.
+const adviceFor = (what, who) =>
+  `orchestrator guard (advisory, nothing was blocked): ${what} may be broad or print a lot. If the work is large or its output long, give it to ${who === 'read' ? EXPLORER : WORKER} so this context stays clean; small work is fine here.`
 
 // THE SHELL WORK PATTERNS (pack 0052): the one place to edit. In the main session a shell line is
 // denied if ANY simple command of it (hook-lib simpleCommands looks through wrappers, `sh -c` and
@@ -65,12 +76,17 @@ const NPM_FAMILY = new Set(['npm', 'pnpm', 'yarn', 'bun'])
 const PIP_FAMILY = new Set(['pip', 'pip3', 'uv', 'poetry', 'gem', 'composer', 'brew', 'apt', 'apt-get', 'winget', 'choco', 'scoop'])
 const PATTERN_FIRST = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'findstr', 'select-string', 'sls', 'sed', 'awk', 'gawk'])
 const SEARCHES = new Set(['rg', 'ag', 'ack'])
+// Advisory mode speaks only for calls that signal broad reading or long output: content searches
+// (these, not `cat`/`head`/`sed -n` on one file) and runs. Everything else the patterns flag is
+// small by the 0053 boundary and passes silently.
+const CONTENT_SEARCHES = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'findstr', 'select-string', 'sls'])
 
 const segs = p => p.split(/[\\/]+/)
 const hasSeg = (p, name) => segs(p).some(s => s.toLowerCase() === name)
 
 export const isOff = (env = process.env) => String(env.DOTAI_ORCHESTRATOR ?? '').trim().toLowerCase() === 'off'
-export const isDelegatedChild = (env = process.env) => env.DOTAI_DELEGATE_CALLER !== undefined
+export const isStrict = (env = process.env) => String(env.DOTAI_ORCHESTRATOR ?? '').trim().toLowerCase() === 'strict'
+export const isDelegatedChild =(env = process.env) => env.DOTAI_DELEGATE_CALLER !== undefined
 
 function claudeDir(env, home) {
   return env.CLAUDE_CONFIG_DIR || join(home, '.claude')
@@ -155,9 +171,11 @@ export function shellDecision(command, ctx) {
   }
   const okPath = (p, reading) => allowedPath(abs(p), { ...ctx, reading })
   const nullish = p => /^(\/dev\/null|\$null|nul|\$env:nul)$/i.test(p)
-  const deny = (what, who) => ({
+  const deny = (what, who, broad = false) => ({
     decision: 'deny',
+    broad,
     reason: `orchestrator guard: the main session does not do work itself, even small work (${what}). Give it to ${who === 'read' ? EXPLORER : WORKER} so this context stays clean. A coordination file (HANDOFF.md, STATUS.md, .dotai/, the scratchpad) is fine.`,
+    advice: adviceFor(what, who),
   })
 
   for (const t of redirectTargets(command)) {
@@ -191,14 +209,14 @@ export function shellDecision(command, ctx) {
       const sub = words.find(w => !w.startsWith('-')) ?? ''
       // bun and yarn run a bare script name too (`yarn test`); npm and pnpm need a known verb.
       const bare = (name === 'yarn' || name === 'bun') && sub && !['view', 'info', 'list', 'ls', 'why', 'outdated', 'config', 'help', 'pm', 'audit'].includes(sub)
-      if (SHELL_WORK.packages[family].includes(sub) || bare) return deny(what, 'work')
+      if (SHELL_WORK.packages[family].includes(sub) || bare) return deny(what, 'work', true)
       continue
     }
     if (SHELL_WORK.run.includes(name)) {
       const script = words.find(w => !w.startsWith('-')) ?? ''
       if (name === 'node' && /^delegate-backend\.mjs$/i.test(wordBase(script))) continue
       if (!script && flags.length && flags.every(f => /^(-v|--version|-V|-h|--help)$/.test(f))) continue
-      return deny(what, 'work')
+      return deny(what, 'work', true)
     }
     if (SHELL_WORK.read.includes(name)) {
       const files = PATTERN_FIRST.has(name) ? pos.slice(1) : pos
@@ -207,17 +225,27 @@ export function shellDecision(command, ctx) {
         const before = command.slice(0, Math.max(0, command.indexOf(cmd.text)))
         const piped = /(^|[^|])\|(?!\|)/.test(before)
         const recursive = (SEARCHES.has(name) && !piped) || (['grep', 'egrep', 'fgrep'].includes(name) && flags.some(f => /^-[A-Za-z]*[rR]/.test(f) || f === '--recursive'))
-        if (recursive) return deny(what, 'read')
+        if (recursive) return deny(what, 'read', true)
         continue
       }
-      if (files.some(p => !okPath(p, true))) return deny(what, 'read')
+      if (files.some(p => !okPath(p, true))) return deny(what, 'read', CONTENT_SEARCHES.has(name))
     }
   }
   return null
 }
 
-// payload: the parsed hook payload. Returns null (allow) or { decision: 'deny', reason }.
+// payload: the parsed hook payload. Returns null (allow, silently), { decision: 'deny', reason }
+// (strict mode only) or { decision: 'advise', reason } (advisory mode, the default: the call runs
+// and `reason` is a one-line note for the model, only for calls that signal broad reading or long output).
 export function decide(payload, { env = process.env, home = homedir() } = {}) {
+  const d = inspect(payload, { env, home })
+  if (!d) return null
+  if (isStrict(env)) return d
+  return d.broad ? { decision: 'advise', reason: d.advice } : null
+}
+
+// What the guard would deny (the 0052 rule), before the mode decides what to do with it.
+function inspect(payload, { env, home }) {
   if (!isObject(payload)) return null
   if (isOff(env) || isDelegatedChild(env)) return null
   if (payload.agent_id) return null
@@ -234,13 +262,26 @@ export function decide(payload, { env = process.env, home = homedir() } = {}) {
   const raw = String(input.file_path ?? input.notebook_path ?? input.path ?? '')
   // Grep and Glob without a path search the working directory.
   const target = raw || (edit ? '' : cwd)
-  const deny = edit
+  const reason = edit
     ? `orchestrator guard: the main session does not edit project files. Give the change to ${WORKER}; HANDOFF.md, STATUS.md, spec files under .dotai/ or the scratchpad, and memory are the only files it writes itself.`
     : `orchestrator guard: the main session does not read or search project files. Give the question to ${EXPLORER}; it reads only coordination files, delegate results and its own scratchpad.`
-  if (!target) return { decision: 'deny', reason: deny }
+  // Only a project-wide search is broad; a single-file Read or edit is small work.
+  const broad = tool === 'Grep' || tool === 'Glob'
+  const deny = { decision: 'deny', reason, broad, advice: adviceFor(`this ${tool} over the project`, 'read') }
+  if (!target) return deny
   const file = isAbsolute(target) ? resolve(target) : resolve(cwd, target)
   if (allowedPath(file, { cwd, root, scratch, sessionId, env, home, reading: !edit })) return null
-  return { decision: 'deny', reason: deny }
+  return deny
+}
+
+// The advisory note in each harness's form. Claude Code runs the call and shows the model
+// hookSpecificOutput.additionalContext (verified in a real run, ADR 0053). agy and OpenCode have no
+// verified way to show a note on a PreToolUse that allows (agy takes injectSteps only from
+// SessionStart, OpenCode's plugin reads only a deny), and the guard is not wired there anyway:
+// advice is dropped silently, the call is allowed.
+export function formatAdvice(harness, text) {
+  if (harness !== 'claudecode' || !text) return ''
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } })
 }
 
 async function main() {
@@ -253,7 +294,7 @@ async function main() {
   } catch (e) {
     process.stderr.write(`orchestrator guard: skipped (${e.message})\n`)
   }
-  const out = formatPreToolUse(harness, decision?.decision ?? null, decision?.reason ?? '')
+  const out = decision?.decision === 'advise' ? formatAdvice(harness, decision.reason) : formatPreToolUse(harness, decision?.decision ?? null, decision?.reason ?? '')
   if (out) process.stdout.write(out)
 }
 
