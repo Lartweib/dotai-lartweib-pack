@@ -97,6 +97,16 @@ export function allowedPath(file, { cwd, root, scratch = '', sessionId = '', env
   if (root && isInside(file, join(root, '.dotai'))) return true
   if (isInside(file, packHome(env, home))) return true
   if (reading) {
+    // This session's background task output, <temp>/claude/<id>/<session_id>/tasks/<task>.output:
+    // what Claude Code tells the model to read. Reads only, one file level, `.output` only; the
+    // path is already resolved, so a `..` that leaves that folder no longer matches.
+    if (sessionId) {
+      const tmpClaude = join(env.CLAUDE_CODE_TMPDIR || tmpdir(), 'claude')
+      if (isInside(file, tmpClaude)) {
+        const parts = segs(relative(tmpClaude, file))
+        if (parts.length === 4 && parts[1] === sessionId && parts[2].toLowerCase() === 'tasks' && /^[\w.-]+\.output$/i.test(parts[3])) return true
+      }
+    }
     if (isInside(file, claudeDir(env, home)) || isInside(file, join(home, '.dotai'))) return true
     if (hasSeg(file, '.claude') || hasSeg(file, '.dotai')) return true
   }
