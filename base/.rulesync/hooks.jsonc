@@ -14,11 +14,13 @@
   //                  allowed launches appended to the delegate launch log;
   //                  Claude Code only: OpenCode takes the model from the definition and agy
   //                  launches go through delegate, which validates the pair (0030)
-  //   orchestrator-guard  the main session may not edit files or read project files; subagent
-  //                  calls (payload agent_id) and delegated children pass (0052). Claude Code
-  //                  only: agy and OpenCode payloads carry no known subagent signal. Off with
-  //                  DOTAI_ORCHESTRATOR=off in the owner's environment. It shares the Read
-  //                  matcher with read-guard: both run, a deny from either wins.
+  //   orchestrator-guard  advisory by default (0053): the call runs, and a call that signals broad
+  //                  reading or long output gets a one-line additionalContext note to delegate if
+  //                  the work is large. DOTAI_ORCHESTRATOR=strict denies edits, project reads and
+  //                  shell work as in 0052; =off silences it, both set in the owner's environment.
+  //                  Subagent calls (payload agent_id) and delegated children pass in every mode.
+  //                  Claude Code only: agy and OpenCode payloads carry no known subagent signal.
+  //                  It shares the Read matcher with read-guard: both run, a deny from either wins.
   //   session-start  Engram preferences (0041, 0042); dotai adds its own onboarding hook (0047)
   //   memory-compact session summary to Engram (0042, 0051): Claude Code's PreCompact, SessionEnd
   //                  and Stop (throttled to one save per session every 10 minutes); agy has no
