@@ -100,6 +100,39 @@ test('the main session cannot read or search project files, but reads results an
   assert.equal(run(call('Grep', { pattern: 'x', path: join(proj, '.dotai', 'jobs') })), null)
 })
 
+test('strict mode: the main session reads its own background task output, and nothing else under temp', () => {
+  const tasks = join(home, 'tmp', 'claude', 'x', 'sess1', 'tasks')
+  const out = join(tasks, 'bq3k9z.output')
+  const strict = { ...ENV, DOTAI_ORCHESTRATOR: 'strict' }
+  // A background task's output file is what the model is told to read.
+  assert.equal(run(call('Read', { file_path: out }), strict), null)
+  assert.equal(run(call('Bash', { command: `cat "${out}"` }), strict), null)
+  assert.equal(run(call('Bash', { command: `tail -n 20 "${out}"` }), strict), null)
+  // Narrow: reads only, own session only, one level, .output only; no traversal, no writes.
+  const sep = process.platform === 'win32' ? '\\' : '/'
+  const refused = [
+    join(home, 'tmp', 'claude', 'x', 'sess2', 'tasks', 'bq3k9z.output'),
+    join(tasks, 'bq3k9z.txt'),
+    join(tasks, 'sub', 'bq3k9z.output'),
+    join(home, 'tmp', 'claude', 'x', 'sess1', 'notes.output'),
+    join(home, 'tmp', 'other.output'),
+    `${tasks}${sep}..${sep}..${sep}secret.output`,
+    `${tasks}${sep}..${sep}..${sep}..${sep}..${sep}proj${sep}a.output`,
+    join(proj, 'tasks', 'bq3k9z.output'),
+  ]
+  for (const f of refused) {
+    assert.ok(denied(run(call('Read', { file_path: f }), strict)), `Read ${f}`)
+    assert.ok(denied(run(call('Bash', { command: `cat "${f}"` }), strict)), `cat ${f}`)
+  }
+  assert.ok(denied(run(call('Grep', { pattern: 'x', path: join(home, 'tmp', 'claude') }), strict)), 'the whole temp folder')
+  assert.ok(denied(run(call('Edit', { file_path: out }), strict)), 'Edit')
+  assert.ok(denied(run(call('Write', { file_path: out }), strict)), 'Write')
+  assert.ok(denied(run(call('Bash', { command: `echo x > "${out}"` }), strict)), 'redirect into it')
+  assert.ok(denied(run(call('Bash', { command: `rm "${out}"` }), strict)), 'rm')
+  // A variable the guard cannot resolve stays denied.
+  assert.ok(denied(run(call('Bash', { command: 'cat "$TASK_OUTPUT"' }), strict)), 'unresolvable variable')
+})
+
 test('other tools pass untouched', () => {
   assert.equal(run(call('Agent', { subagent_type: 'worker' })), null)
 })
