@@ -56,7 +56,8 @@ Links to engine records use their GitHub URL, `https://github.com/Lartweib/dotai
 | [0049](0049-vercel-profile.md) | A `vercel` profile: CLI and skill, no MCP | accepted | 2026-11-19 |
 | [0050](0050-delegation-direction-as-user-configuration.md) | Delegation direction as user configuration (`primary`) | accepted | 2026-11-19 |
 | [0051](0051-session-continuity.md) | Session continuity: mechanical summary at session end, latest three injected per project | accepted | 2026-12-04 |
-| [0052](0052-orchestrator-delegates-all-work.md) | The main session orchestrates and delegates all work | accepted | 2026-12-04 |
+| [0052](0052-orchestrator-delegates-all-work.md) | The main session orchestrates and delegates all work (partially superseded by 0053) | accepted | 2026-12-04 |
+| [0053](0053-relax-pure-orchestrator-rule.md) | Relax the pure-orchestrator rule: the main session does small work itself | accepted | 2026-12-12 |
 
 ## Superseded (history only)
 

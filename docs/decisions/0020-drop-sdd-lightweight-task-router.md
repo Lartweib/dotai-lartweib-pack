@@ -47,3 +47,7 @@ The same trial found that agy in plan mode reaches for a shell command to read a
 ## Update 2026-12-04: the router is delegated
 
 Every row of the router now runs through subagents or `delegate`; the main session only plans, splits and judges, even for a Small change. See [0052](0052-orchestrator-delegates-all-work.md).
+
+## Update 2026-12-12: small rows are done in the main session
+
+[0053](0053-relax-pure-orchestrator-rule.md) takes that back for small work: the Small and Bug rows are done by the main session itself, and rows delegate when the work is large, long-output, research or broad reading, or needs an independent review.

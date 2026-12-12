@@ -49,3 +49,7 @@ Trial (Claude Code 2.1.336, Sonnet, `-p`, the new `core.md` loaded): asked "Fix 
 
 - [0004](0004-keep-1m-context-thin-orchestrator.md), [0020](0020-drop-sdd-lightweight-task-router.md), [0046](0046-split-always-on-budget.md).
 - The owner's report that the main session works in every project.
+
+## Update 2026-12-12: partially superseded by 0053
+
+[0053](0053-relax-pure-orchestrator-rule.md) relaxes the pure-orchestrator rule: the main session does small work itself and delegates work that is large, long-output, research or broad reading, or needing an independent review. "It never edits project files, explores the codebase or runs the work itself, whatever the size", the router's "all delegated" rows and "verify by a separate subagent, never the main session" no longer hold as stated. The guard is advisory by default (a note, the call runs); the denial described above is now opt-in strict mode, `DOTAI_ORCHESTRATOR=strict`. The coordination-file exceptions, the scoping to the main session, the signal (`agent_id`), the shell patterns and the escape hatch stand.
