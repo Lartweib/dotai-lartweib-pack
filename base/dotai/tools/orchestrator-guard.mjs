@@ -116,11 +116,13 @@ export function allowedPath(file, { cwd, root, scratch = '', sessionId = '', env
     // This session's background task output, <temp>/claude/<id>/<session_id>/tasks/<task>.output:
     // what Claude Code tells the model to read. Reads only, one file level, `.output` only; the
     // path is already resolved, so a `..` that leaves that folder no longer matches.
+    // Only the Windows layout (`claude`) was observed; on Linux/macOS the first segment may be
+    // `claude-<uid>` (unverified), so `claude-<digits>` is accepted too.
     if (sessionId) {
-      const tmpClaude = join(env.CLAUDE_CODE_TMPDIR || tmpdir(), 'claude')
-      if (isInside(file, tmpClaude)) {
-        const parts = segs(relative(tmpClaude, file))
-        if (parts.length === 4 && parts[1] === sessionId && parts[2].toLowerCase() === 'tasks' && /^[\w.-]+\.output$/i.test(parts[3])) return true
+      const tmpBase = env.CLAUDE_CODE_TMPDIR || tmpdir()
+      if (isInside(file, tmpBase)) {
+        const parts = segs(relative(tmpBase, file))
+        if (parts.length === 5 && /^claude(-\d+)?$/i.test(parts[0]) && parts[2] === sessionId && parts[3].toLowerCase() === 'tasks' && /^[\w.-]+\.output$/i.test(parts[4])) return true
       }
     }
     if (isInside(file, claudeDir(env, home)) || isInside(file, join(home, '.dotai'))) return true
@@ -178,31 +180,40 @@ export function shellDecision(command, ctx) {
     advice: adviceFor(what, who),
   })
 
+  // Every flagged command is collected: strict keeps the first one's reason, advisory speaks if ANY is broad.
+  const found = []
   for (const t of redirectTargets(command)) {
-    if (!t || (!nullish(t) && !okPath(t, false))) return deny(`output redirected to ${t || 'a file'}`, 'work')
+    if (!t || (!nullish(t) && !okPath(t, false))) found.push(deny(`output redirected to ${t || 'a file'}`, 'work'))
   }
-  const cmds = simpleCommands(command)
-  for (const cmd of cmds) {
+  for (const cmd of simpleCommands(command)) {
+    const d = checkCommand(cmd)
+    if (d) found.push(d)
+  }
+  if (!found.length) return null
+  const firstBroad = found.find(d => d.broad)
+  return { ...found[0], broad: Boolean(firstBroad), advice: (firstBroad ?? found[0]).advice }
+
+  function checkCommand(cmd) {
     const { name } = cmd
     const words = cmd.args.map(t => t.u)
     const flags = words.filter(w => w.startsWith('-'))
     const pos = words.filter(w => !w.startsWith('-') && !/^[+-]?\d+$/.test(w))
     const what = String(cmd.text || name).slice(0, 60)
-    if (!name) continue
+    if (!name) return null
     if (SHELL_WORK.change.includes(name)) {
       if (!pos.length || pos.some(p => !nullish(p) && !okPath(p, false))) return deny(what, 'work')
-      continue
+      return null
     }
     if (SHELL_WORK.inPlace.includes(name) && flags.some(f => f === '--in-place' || /^--in-place=/.test(f) || /^-[A-Za-z]*i/.test(f))) {
       if (pos.slice(1).some(p => !okPath(p, false))) return deny(what, 'work')
-      continue
+      return null
     }
     if (name === 'git') {
       let j = 0
       while (j < words.length && words[j].startsWith('-')) j += ['-C', '-c', '--git-dir', '--work-tree', '--namespace'].includes(words[j]) ? 2 : 1
       const sub = words[j] ?? ''
       if (SHELL_WORK.git.includes(sub) && !(sub === 'stash' && ['list', 'show'].includes(words[j + 1]))) return deny(what, 'work')
-      continue
+      return null
     }
     const family = NPM_FAMILY.has(name) ? 'npm' : PIP_FAMILY.has(name) ? 'pip' : name
     if (Object.hasOwn(SHELL_WORK.packages, family)) {
@@ -210,12 +221,12 @@ export function shellDecision(command, ctx) {
       // bun and yarn run a bare script name too (`yarn test`); npm and pnpm need a known verb.
       const bare = (name === 'yarn' || name === 'bun') && sub && !['view', 'info', 'list', 'ls', 'why', 'outdated', 'config', 'help', 'pm', 'audit'].includes(sub)
       if (SHELL_WORK.packages[family].includes(sub) || bare) return deny(what, 'work', true)
-      continue
+      return null
     }
     if (SHELL_WORK.run.includes(name)) {
       const script = words.find(w => !w.startsWith('-')) ?? ''
-      if (name === 'node' && /^delegate-backend\.mjs$/i.test(wordBase(script))) continue
-      if (!script && flags.length && flags.every(f => /^(-v|--version|-V|-h|--help)$/.test(f))) continue
+      if (name === 'node' && /^delegate-backend\.mjs$/i.test(wordBase(script))) return null
+      if (!script && flags.length && flags.every(f => /^(-v|--version|-V|-h|--help)$/.test(f))) return null
       return deny(what, 'work', true)
     }
     if (SHELL_WORK.read.includes(name)) {
@@ -226,12 +237,12 @@ export function shellDecision(command, ctx) {
         const piped = /(^|[^|])\|(?!\|)/.test(before)
         const recursive = (SEARCHES.has(name) && !piped) || (['grep', 'egrep', 'fgrep'].includes(name) && flags.some(f => /^-[A-Za-z]*[rR]/.test(f) || f === '--recursive'))
         if (recursive) return deny(what, 'read', true)
-        continue
+        return null
       }
       if (files.some(p => !okPath(p, true))) return deny(what, 'read', CONTENT_SEARCHES.has(name))
     }
+    return null
   }
-  return null
 }
 
 // payload: the parsed hook payload. Returns null (allow, silently), { decision: 'deny', reason }

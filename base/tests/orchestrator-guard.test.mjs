@@ -137,6 +137,28 @@ test('strict mode: the main session reads its own background task output, and no
   assert.ok(denied(run(call('Bash', { command: 'cat "$TASK_OUTPUT"' }))), 'unresolvable variable')
 })
 
+test('strict mode: task output needs the payload session_id; DOTAI_ORCHESTRATOR=STRICT is strict', () => {
+  const out = join(home, 'tmp', 'claude', 'x', 'sess1', 'tasks', 'bq3k9z.output')
+  const noSession = { tool_name: 'Read', tool_input: { file_path: out }, cwd: proj }
+  assert.ok(denied(run(noSession)), 'no session_id: denied')
+  assert.ok(denied(run({ ...noSession, tool_name: 'Bash', tool_input: { command: `cat "${out}"` } })), 'no session_id, cat: denied')
+  assert.ok(denied(run(call('Edit', { file_path: join(proj, 'README.md') }), { ...BASE_ENV, DOTAI_ORCHESTRATOR: 'STRICT' })), 'upper case is strict')
+})
+
+test('task output also under claude-<uid> (Linux/macOS layout, unverified), still narrow', () => {
+  const base = join(home, 'tmp', 'claude-1000', 'x')
+  assert.equal(run(call('Read', { file_path: join(base, 'sess1', 'tasks', 'bq3k9z.output') })), null)
+  for (const f of [
+    join(base, 'sess2', 'tasks', 'bq3k9z.output'),
+    join(base, 'sess1', 'tasks', 'bq3k9z.txt'),
+    join(base, 'sess1', 'tasks', 'sub', 'bq3k9z.output'),
+    join(home, 'tmp', 'claude-abc', 'x', 'sess1', 'tasks', 'bq3k9z.output'),
+    join(home, 'tmp', 'claude-', 'x', 'sess1', 'tasks', 'bq3k9z.output'),
+    join(home, 'tmp', 'claude-1000x', 'x', 'sess1', 'tasks', 'bq3k9z.output'),
+  ]) assert.ok(denied(run(call('Read', { file_path: f }))), f)
+  assert.ok(denied(run(call('Edit', { file_path: join(base, 'sess1', 'tasks', 'bq3k9z.output') }))), 'Edit')
+})
+
 test('other tools pass untouched', () => {
   assert.equal(run(call('Agent', { subagent_type: 'worker' })), null)
 })
@@ -209,6 +231,10 @@ test('advisory mode (the default) never denies: it runs the call and advises onl
     ['Bash', { command: 'pytest' }],
     ['Bash', { command: 'cargo build' }],
     ['Bash', { command: 'git status && npm run build' }],
+    // An earlier flagged but not broad command must not hide a later broad one.
+    ['Bash', { command: 'mkdir build && npm run build' }],
+    ['Bash', { command: 'git add . && npm test' }],
+    ['Bash', { command: 'echo x > f.txt; rg foo' }],
   ]
   for (const [tool, input] of noted) {
     for (const env of [ADVISORY, { ...ADVISORY, DOTAI_ORCHESTRATOR: 'on' }]) {
@@ -250,7 +276,6 @@ test('advisory mode: a subagent, a delegated child and `off` get nothing', () =>
 
 test('advisory mode reads a background task output without a note', () => {
   const out = join(home, 'tmp', 'claude', 'x', 'sess1', 'tasks', 'bq3k9z.output')
-  assert.equal(run(call('Read', { file_path: out }), ADVISORY), null)
   assert.equal(run(call('Bash', { command: `rg error "${out}"` }), ADVISORY), null)
 })
 
