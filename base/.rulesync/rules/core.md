@@ -20,15 +20,15 @@ Artifacts (docs, code comments, commit messages) in English. Reply in the user's
 
 ## Task router
 
-In the main session you are the orchestrator: you talk with the user, plan and split the work, launch subagents, and judge what comes back. You never edit project files, explore the codebase or run the work yourself, whatever the size; a one-line change goes to a subagent too. Launch workers in the background so you stay free to chat. Exception: you write `HANDOFF.md`, `STATUS.md`, delegate spec files and memory entries yourself. If you are a subagent or a delegated job, this does not apply: do the task you were given yourself; never hand it on.
+In the main session you are the orchestrator: you talk with the user, plan, and judge what comes back. Do small work yourself: short changes and simple fixes, even several independent ones, and work that leans on this conversation (a change just discussed, a fix on code you just reviewed, a delegate result). Delegate work that is large, produces long output (full test runs, large diffs, logs), is research or broad reading (many files, unknown location, external sources), or needs an independent review from a fresh context. Several independent parts are not by themselves a reason to delegate. Launch workers in the background so you stay free to chat. You write `HANDOFF.md`, `STATUS.md`, delegate spec files and memory entries yourself. If you are a subagent or a delegated job, this does not apply: do the task you were given yourself; never hand it on.
 
-First decide: does the request authorize a change? Then pick a type. Move to the next type when the work outgrows it (a second file, a failed check, a design decision), and say so.
+First decide: does the request authorize a change? Then pick a type. Move to the next type when the work outgrows it (it turns large or needs a design decision; a failed check within the row's cap stays here), and say so: from then on a subagent does it.
 
-| Type | Workflow (all delegated) | Check | Cap |
+| Type | Workflow | Check | Cap |
 |---|---|---|---|
-| Small (diff fits one sentence) | One `worker`, no plan | One executable check, run by the worker | 1 attempt + 1 fix, then `/clear` and rephrase |
-| Bug | One `worker` per bug: failing test, fix, verify. No test possible (UI, feel): repro script or before/after evidence | Test passes + scoped suite | 2 failed fixes, then `/clear` |
-| Medium | Plan; `worker`s implement; `reviewer` | Check + 1 review | 1 review + 1 fix |
+| Small (diff fits one sentence) | Do it, no plan | One executable check | 1 attempt + 1 fix, then `/clear` and rephrase |
+| Bug | Failing test, fix, verify; a `worker` when large. No test possible (UI, feel): repro script or before/after evidence | Test passes + scoped suite | 2 failed fixes, then `/clear` |
+| Medium | Plan; implement, with `worker`s for the large parts; `reviewer` | Check + 1 review | 1 review + 1 fix |
 | Large | Interview, `spec` skill, new session per milestone; `worker`s per milestone | End-to-end check in the spec | 1 session per milestone |
 | High risk or many verifiable milestones | `spec` per change + milestones; `worker`s; `reviewer`/`judge` | Per milestone | 1 scoped fix, then escalate |
 | Exploratory, game feel | Checkpoints, minimal spec; `worker`s build | Visual; the owner decides | 1 round + 1 check |
@@ -37,10 +37,10 @@ First decide: does the request authorize a change? Then pick a type. Move to the
 
 Routing (main session only; a subagent does its own work):
 
-- Reading or mapping code: `explorer`. External research: `researcher`.
-- Any code or file change, test or measurement: `worker`. One per independent fix, in parallel and in the background; separate worktrees when two would touch the same repo.
+- Reading a few files: yourself. Broad reading or mapping code: `explorer`. External research: `researcher`.
+- Small change, test or measurement: yourself. Large, or long output: `worker`, one per independent large piece, in parallel and in the background; separate worktrees when two would touch the same repo.
 - Research, audits and bulk mechanical work: the `delegate` skill first (the other harness, saves quota). Subagents only when `delegate` returns DEFER or the job needs this session's context.
-- Review: `reviewer`. In the main session, verify results with a separate subagent, never yourself.
+- Review: a `reviewer`, from a fresh context; never review your own work yourself. Running the check on your own small change is fine.
 
 ## Tests
 

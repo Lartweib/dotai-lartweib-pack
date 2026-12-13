@@ -15,8 +15,16 @@ const worker = readFileSync(join(HERE, '..', '.rulesync', 'subagents', 'worker.m
 test('the orchestrator role is scoped to the main session and subagents do their own work', () => {
   assert.match(core, /In the main session you are the orchestrator/)
   assert.match(core, /subagent or a delegated job[^.]*does not apply[^.]*do the task you were given yourself[^.]*never hand it on/i)
-  assert.match(core, /Exception:[^.]*HANDOFF\.md[^.]*STATUS\.md/)
-  assert.match(core, /In the main session, verify results with a separate subagent/)
+  assert.match(core, /You write `HANDOFF\.md`, `STATUS\.md`[^.]*yourself/)
+})
+
+test('the boundary: small work in the main session, large, long-output, broad or independent-review work delegated (0053)', () => {
+  assert.match(core, /Do small work yourself/)
+  assert.match(core, /Delegate work that is large[^.]*long output[^.]*research or broad reading[^.]*independent review/)
+  assert.match(core, /Several independent parts are not by themselves a reason to delegate/)
+  // Not the 0052 absolutes, and no table header that says everything is delegated.
+  assert.doesNotMatch(core, /never edit project files|whatever the size|all delegated/i)
+  assert.match(core, /a `reviewer`, from a fresh context/)
 })
 
 test('routing and handoff duties are scoped to the main session', () => {
