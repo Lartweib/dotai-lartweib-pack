@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.3.0...v0.4.0) (2026-12-13)
+
+
+### Features
+
+* **rules:** let the main session do small work itself, with an advisory guard ([#23](https://github.com/Lartweib/dotai-lartweib-pack/issues/23)) ([fe81e6f](https://github.com/Lartweib/dotai-lartweib-pack/commit/fe81e6f399eb4a0aa606236cd9a5aa26bd40761b))
+
 ## [0.3.0](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.2.1...v0.3.0) (2026-12-04)
 
 
