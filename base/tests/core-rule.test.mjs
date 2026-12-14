@@ -15,7 +15,6 @@ const worker = readFileSync(join(HERE, '..', '.rulesync', 'subagents', 'worker.m
 test('the orchestrator role is scoped to the main session and subagents do their own work', () => {
   assert.match(core, /In the main session you are the orchestrator/)
   assert.match(core, /subagent or a delegated job[^.]*does not apply[^.]*do the task you were given yourself[^.]*never hand it on/i)
-  assert.match(core, /You write `HANDOFF\.md`, `STATUS\.md`[^.]*yourself/)
 })
 
 test('the boundary: small work in the main session, large, long-output, broad or independent-review work delegated (0053)', () => {
@@ -27,10 +26,44 @@ test('the boundary: small work in the main session, large, long-output, broad or
   assert.match(core, /a `reviewer`, from a fresh context/)
 })
 
-test('routing and handoff duties are scoped to the main session', () => {
+const sentences = core.replace(/\|[^\n]*\n/g, '').split(/(?<=[.!?])\s+|\n+/)
+
+test('who writes the coordination files is stated once: the main session, never a subagent', () => {
   assert.match(core, /Routing \(main session only[^)]*\)/)
-  assert.match(core, /Main session only:[^.]*HANDOFF\.md/)
-  assert.match(core, /Subagents never write `HANDOFF\.md` or `STATUS\.md`/)
+  const owners = sentences.filter(s => /\b(write|writes|save|saves)\b/i.test(s) && /HANDOFF\.md|STATUS\.md|memory entries/.test(s))
+  assert.equal(owners.length, 1, owners.join(' | '))
+  assert.match(owners[0], /Main session only/)
+  assert.match(owners[0], /HANDOFF\.md/)
+  assert.match(owners[0], /STATUS\.md/)
+  assert.match(owners[0], /memory entries/)
+  assert.match(core, /a subagent never writes them/)
+})
+
+test('a cap never tells the model to run /clear, which only the user can: it stops, reports and suggests it', () => {
+  const caps = core.split('\n').filter(l => l.startsWith('|') && /\/clear/.test(l))
+  assert.ok(caps.length >= 2)
+  for (const row of caps) assert.match(row, /stop, report, suggest `\/clear`/)
+  assert.doesNotMatch(core, /(then|and) `\/clear`/)
+})
+
+test('review: Medium and High risk, with the skips of 0036', () => {
+  const review = core.split('\n').find(l => /^- Review/.test(l))
+  assert.ok(review, 'a review routing bullet')
+  assert.match(review, /Medium and High risk/)
+  for (const skip of [/docs/, /comment or formatting/, /exploratory/, /reproducing test now passes/, /already reviewed/]) assert.match(review, skip)
+})
+
+test('research has one route: delegate first; researcher for short lookups, DEFER, or session context', () => {
+  const lines = core.split('\n').filter(l => /`researcher`/.test(l) && !l.startsWith('|') && !/Roster/.test(l))
+  assert.equal(lines.length, 1, lines.join(' | '))
+  assert.match(lines[0], /`delegate` skill first/)
+  assert.match(lines[0], /short lookup/)
+  assert.match(lines[0], /DEFER/)
+  assert.match(lines[0], /this session's context/)
+})
+
+test('cost: model on every launch, effort unless the definition declares it (0054)', () => {
+  assert.match(core, /Every `Agent` launch sets `model`, and `effort` unless the agent's definition declares it/)
 })
 
 test('the worker subagent is told it does the work itself', () => {
