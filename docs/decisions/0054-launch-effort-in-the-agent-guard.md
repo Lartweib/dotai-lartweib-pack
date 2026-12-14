@@ -20,6 +20,8 @@ supersedes: []   # partially: only 0030's premise that effort cannot be set per 
 | 3 | built-in `general-purpose` | `high` | `high` |
 | 4 | built-in `general-purpose` | nothing | `medium` (the session's) |
 
+The probe covered one custom agent and `general-purpose` only; the precedence for other built-ins (`Explore`, `Plan`) and plugin agents is assumed, not measured.
+
 So the precedence is launch, then definition, then session. The `Agent` payload the hook sees carries `tool_input.effort` when the model passed it. Four runs, about 0.30 USD in total. The tool's own description asks the model to set `effort` only when the user or its instructions ask for it; the base rule is that instruction.
 
 ## Decision
@@ -30,7 +32,9 @@ The guard resolves an agent's effort in the order Claude Code applies it:
 2. the definition's own `effort`;
 3. the user's `agents.defaultEffort` entry for that agent (0030's explicit acceptance, now overridden by any launch effort).
 
-A launch with none of the three is still denied, and the denial now says to pass `effort` on the launch or to launch a pack agent. An invalid launch effort counts as none. Everything else in 0030 stands: `model` required on every launch, the Opus allowlist by role, the criterion in the rejection, `CLAUDE_CODE_SUBAGENT_MODEL` as a net. The launch log records the effective effort by the same order, so a launch that overrides its definition is logged at the level it ran (an `agents.defaultEffort` value is still only recorded, not enforced).
+A launch with none of the three is still denied, and the denial now says to pass `effort` on the launch or to launch a pack agent. An invalid launch effort counts as none. Everything else in 0030 stands: `model` required on every launch, the Opus allowlist by role, the criterion in the rejection, `CLAUDE_CODE_SUBAGENT_MODEL` as a net. The launch log records the effective effort by the same order, so a launch that overrides its definition is logged at the level it ran (an `agents.defaultEffort` value is still only recorded, not enforced). An entry for a launch that passed an effort also carries `launchEffort` and `definitionEffort` (empty when the definition declares none); the log's readers ignore unknown fields.
+
+**Ceiling.** A launch effort of `low`, `medium` or `high` is accepted. `xhigh` or `max` is denied unless the agent's definition or the user's `agents.defaultEffort` already sets that level or a higher one; the same rule for every agent, `judge` included. The denial says to pass `high` or lower, or to name the agent under `agents.defaultEffort`. Why: without it any launch could pass `max`, which reopens the silent spending that [0030](0030-explicit-model-and-effort-enforcement.md) closed, and the model decides the value (the tool's own description asks it to set `effort` only on instruction). The cost that remains: a launch can still raise any agent to `high`, for example an `explorer` declared at `medium`; the log is the record. A launch with no effort behaves as above.
 
 The base rule asks for `model` on every launch and for `effort` unless the agent's definition declares it. The pack's agents keep declaring theirs; a built-in or plugin agent is launched with `effort` set.
 
@@ -43,7 +47,7 @@ The base rule asks for `model` on every launch and for `effort` unless the agent
 ## Consequences
 
 - Good: no silent inheritance without needing a definition; one launch can raise or lower a definition's effort and the log is truthful.
-- Accepted cost: the guard checks that a level is present and valid, not that it is a good choice, as with `model`.
+- Accepted cost: the guard checks that a level is present, valid and within the ceiling, not that it is a good choice, as with `model`.
 - A definition's effort no longer guarantees the level that runs: a launch can override it. The log is the record.
 - Claude Code only. agy and OpenCode stay unhooked (0030, update 2026-11-03).
 

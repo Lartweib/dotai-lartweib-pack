@@ -30,7 +30,7 @@ agents:
     impeccable-manual-edit-applier: medium
 ```
 
-The plain name also matches the namespaced `impeccable:impeccable-manual-edit-applier`. The value is recorded in the launch log, not enforced: Claude Code runs the agent at the `effort` its launch passes, else the session's effort (0054).
+The plain name also matches the namespaced `impeccable:impeccable-manual-edit-applier`. The value is recorded in the launch log, not enforced: Claude Code runs the agent at the `effort` its launch passes (up to `high`; `xhigh` or `max` only if the entry names that level or more), else the session's effort (0054).
 
 ## Dropped
 

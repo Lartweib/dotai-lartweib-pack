@@ -19,6 +19,8 @@ The router and the per-type skills add four rules:
 3. **Bugs with no reproducing test** (UI, game feel, environment-specific): a reproduction script, or before/after evidence (screenshot, log, recording) replaces the failing test.
 4. **Delegation column.** Research, audits and bulk mechanical changes are delegated to agy through `delegate` by default; small changes, bugs and exploratory work stay in Claude Code; medium, large and high-risk work may delegate bounded sub-steps (exploration, research).
 
+**Update (2026-12-14):** an exception to point 4: `researcher` may take a short external lookup directly, without `delegate`; `delegate` stays first for research jobs big enough to be a job, and `researcher` also covers a DEFER or a job that needs the session's context (base `core` rule, Routing).
+
 ## Considered options
 
 - **A (chosen):** extend 0023 with these rules.
