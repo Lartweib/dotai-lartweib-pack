@@ -22,7 +22,7 @@ The engine can declare external skills, plugins and agents only after engine v1 
 | `web-design-guidelines` | skill | `vercel-labs/agent-skills` | no license file in the installed copy | `npx skills add vercel-labs/agent-skills --skill web-design-guidelines` |
 | agent-browser | CLI | `vercel-labs/agent-browser` | Apache-2.0 | `npm i -g agent-browser@0.41.2`. **Blocking install step: 0.38.0 or later**: `snapshot --delta` and `screenshot --if-changed` arrived in 0.38.0 (2026-09-16), and `browser-tooling` uses them; older versions such as 0.27.0 lack them (measurement 8) |
 
-The `impeccable` plugin's agent (`impeccable-manual-edit-applier`) has no `effort` in its definition, so the base Agent hook (0030) denies its launches until the user accepts it in writing under `agents.defaultEffort` (`base/dotai/tools/agent-guard.mjs`, header). The profile cannot ship that entry: `.dotai/config.yaml` is local and written only by the user. Add it once, in `~/.dotai/config.yaml` (every project) or the project's `.dotai/config.yaml`:
+The `impeccable` plugin's agent (`impeccable-manual-edit-applier`) has no `effort` in its definition, so the base Agent hook (0030, 0054) denies a launch that passes no `effort` either, until the user accepts the agent in writing under `agents.defaultEffort` (`base/dotai/tools/agent-guard.mjs`, header). The profile cannot ship that entry: `.dotai/config.yaml` is local and written only by the user. Add it once, in `~/.dotai/config.yaml` (every project) or the project's `.dotai/config.yaml`:
 
 ```yaml
 agents:
@@ -30,7 +30,7 @@ agents:
     impeccable-manual-edit-applier: medium
 ```
 
-The plain name also matches the namespaced `impeccable:impeccable-manual-edit-applier`. The value is recorded in the launch log, not enforced: Claude Code cannot set effort per launch.
+The plain name also matches the namespaced `impeccable:impeccable-manual-edit-applier`. The value is recorded in the launch log, not enforced: Claude Code runs the agent at the `effort` its launch passes, else the session's effort (0054).
 
 ## Dropped
 

@@ -30,7 +30,7 @@ The guard resolves an agent's effort in the order Claude Code applies it:
 2. the definition's own `effort`;
 3. the user's `agents.defaultEffort` entry for that agent (0030's explicit acceptance, now overridden by any launch effort).
 
-A launch with none of the three is still denied, and the denial now says to pass `effort` on the launch or to launch a pack agent. An invalid launch effort counts as none. Everything else in 0030 stands: `model` required on every launch, the Opus allowlist by role, the criterion in the rejection, `CLAUDE_CODE_SUBAGENT_MODEL` as a net. The launch log records the effective effort by the same order, so a launch that overrides its definition is logged at the level it ran.
+A launch with none of the three is still denied, and the denial now says to pass `effort` on the launch or to launch a pack agent. An invalid launch effort counts as none. Everything else in 0030 stands: `model` required on every launch, the Opus allowlist by role, the criterion in the rejection, `CLAUDE_CODE_SUBAGENT_MODEL` as a net. The launch log records the effective effort by the same order, so a launch that overrides its definition is logged at the level it ran (an `agents.defaultEffort` value is still only recorded, not enforced).
 
 The base rule asks for `model` on every launch and for `effort` unless the agent's definition declares it. The pack's agents keep declaring theirs; a built-in or plugin agent is launched with `effort` set.
 

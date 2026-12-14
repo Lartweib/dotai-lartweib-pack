@@ -62,3 +62,7 @@ The profile `obra` is now `autonomous-orchestra` (author, 2026-11-03; see [0044]
 ## Update 2026-11-03: cap values replaced
 
 The single 3,200 cap above is replaced by split caps in both harnesses: rules ≤ 2,500 real, listing ≤ ~2,000 real (≤ ~100 per entry), total warn at 4,000 and fail at 5,000 ([0046](0046-split-always-on-budget.md), which partially supersedes this record). The measured factor is now ~2.0× static per added profile in Claude Code, not 1.7×. The rest of this record (what the cap measures, `dotai doctor` checks it) stands.
+
+## Update 2026-12-14: no engine check yet
+
+`dotai doctor` does not measure the always-on budget: the engine's `doctor` reports drift only, and [dotai 0007](https://github.com/Lartweib/dotai/blob/main/docs/decisions/0007-always-on-context-budget.md) (a pack declares caps, `doctor` checks them) is still proposed, as [0046](0046-split-always-on-budget.md) recorded on 2026-11-03. Read "`dotai doctor` measures and fails" above as the engine's intent. Until it exists, `dotai-analyze` and manual measurement are the checks.
