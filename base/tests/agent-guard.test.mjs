@@ -108,6 +108,73 @@ test('agents.defaultEffort accepts a named agent that declares no effort', () =>
   }
 })
 
+// ADR 0054: Claude Code 2.1.346 honours `effort` in the Agent tool input; it wins over the
+// definition's effort, which wins over the session's (probe, 2026-12-14).
+test('a launch that passes a valid effort is accepted for an agent that declares none', () => {
+  const f = fixture()
+  try {
+    const opts = { root: f.root, configDir: f.config, allow: ALLOW }
+    for (const subagent_type of ['general-purpose', 'Explore', 'plug:applier', undefined]) {
+      assert.equal(decide({ subagent_type, model: 'sonnet', effort: 'medium' }, opts), null, String(subagent_type))
+    }
+    for (const effort of ['low', 'medium', 'high', 'xhigh', 'max', 'High']) {
+      assert.equal(decide({ subagent_type: 'general-purpose', model: 'sonnet', effort }, opts), null, effort)
+    }
+  } finally {
+    rmSync(f.base, { recursive: true, force: true })
+  }
+})
+
+test('an invalid or empty launch effort counts as none: denied unless the definition declares one', () => {
+  const f = fixture()
+  try {
+    const opts = { root: f.root, configDir: f.config, allow: ALLOW }
+    for (const effort of ['ultra', '', 5, null]) {
+      const d = decide({ subagent_type: 'general-purpose', model: 'sonnet', effort }, opts)
+      assert.equal(d?.decision, 'deny', String(effort))
+    }
+    assert.equal(decide({ subagent_type: 'explorer', model: 'haiku', effort: 'ultra' }, opts), null, 'the definition still declares medium')
+  } finally {
+    rmSync(f.base, { recursive: true, force: true })
+  }
+})
+
+test('the denial tells how to fix a launch with no effort anywhere, and model and Opus still apply', () => {
+  const f = fixture()
+  try {
+    const opts = { root: f.root, configDir: f.config, allow: ALLOW }
+    const d = decide({ subagent_type: 'general-purpose', model: 'sonnet' }, opts)
+    assert.match(d.reason, /pass `?effort`? on the launch/i)
+    assert.equal(decide({ subagent_type: 'general-purpose', effort: 'high' }, opts)?.decision, 'deny', 'no model')
+    const opus = decide({ subagent_type: 'general-purpose', model: 'opus', effort: 'high' }, opts)
+    assert.equal(opus.decision, 'deny', 'Opus stays allowlisted by role')
+    assert.match(opus.reason, /judge opus/)
+    assert.equal(decide({ subagent_type: 'judge', model: 'opus', effort: 'max' }, opts), null)
+  } finally {
+    rmSync(f.base, { recursive: true, force: true })
+  }
+})
+
+test('the launch log records the effective effort: launch, then definition, then agents.defaultEffort', () => {
+  const f = fixture()
+  try {
+    const packHome = join(f.base, 'pack home')
+    const env = { CLAUDE_CONFIG_DIR: f.config, USERPROFILE: f.base, HOME: f.base, DOTAI_DELEGATE_HOME: packHome }
+    const read = () => readFileSync(join(packHome, 'launches.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l))
+    const launch = input => runHook({ tool_name: 'Agent', tool_input: { prompt: 'p', model: 'sonnet', ...input }, cwd: f.root }, env)
+    assert.equal(launch({ subagent_type: 'explorer', model: 'haiku', effort: 'high' }).stdout, '')
+    assert.equal(launch({ subagent_type: 'general-purpose', effort: 'low' }).stdout, '')
+    assert.equal(launch({ subagent_type: 'explorer', model: 'haiku' }).stdout, '')
+    mkdirSync(join(f.root, '.dotai'), { recursive: true })
+    writeFileSync(join(f.root, '.dotai', 'config.yaml'), 'agents:\n  defaultEffort:\n    applier: medium\n')
+    assert.equal(launch({ subagent_type: 'plug:applier', effort: 'xhigh' }).stdout, '')
+    assert.equal(launch({ subagent_type: 'plug:applier' }).stdout, '')
+    assert.deepEqual(read().map(e => e.effort), ['high', 'low', 'medium', 'xhigh', 'medium'])
+  } finally {
+    rmSync(f.base, { recursive: true, force: true })
+  }
+})
+
 test('Opus passes only for allowlisted agents', () => {
   const f = fixture()
   try {
