@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.4.0...v0.4.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **rules:** align the router, agent guard and docs with their ADRs ([#25](https://github.com/Lartweib/dotai-lartweib-pack/issues/25)) ([85bf49f](https://github.com/Lartweib/dotai-lartweib-pack/commit/85bf49fe2e937a76be8809044a4ad53b7f61ad4f))
+
 ## [0.4.0](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.3.0...v0.4.0) (2026-12-13)
 
 
