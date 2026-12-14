@@ -10,8 +10,9 @@
   //   read-guard     denied paths are refused in every harness, and in agy also through its
   //                  content searches and run_workflow (0038), and full reads of large
   //                  artifacts (0039)
-  //   agent-guard    model on every launch, declared effort, Opus allowlist (0030, 0037), and
-  //                  allowed launches appended to the delegate launch log;
+  //   agent-guard    model on every launch, an effort (launch, definition or config;
+  //                  above high only if the definition or config sets it), Opus allowlist (0030,
+  //                  0037, 0054), and allowed launches appended to the delegate launch log;
   //                  Claude Code only: OpenCode takes the model from the definition and agy
   //                  launches go through delegate, which validates the pair (0030)
   //   orchestrator-guard  advisory by default (0053): the call runs, and a call that signals broad

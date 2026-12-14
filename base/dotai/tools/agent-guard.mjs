@@ -1,15 +1,19 @@
-// PreToolUse guard for subagent launches in Claude Code (pack 0030, roster 0037).
+// PreToolUse guard for subagent launches in Claude Code (pack 0030, 0054, roster 0037).
 //   1. Every launch names its model (`model` in the Agent tool input); a launch without one is
 //      denied with the selection criterion.
-//   2. The launched agent's definition declares its effort: Claude Code cannot set effort per
-//      launch, and an agent without one inherits the session's silently. Built-ins
-//      (general-purpose, Explore, Plan...) have no definition here and are denied, so the
-//      orchestrator launches the pack's agents.
-//      Plugin agents are looked up in the installed plugins. One that declares no effort is
-//      denied too (0030 option A), unless the user names it in `agents.defaultEffort` in
-//      .dotai/config.yaml (`<agent>: <low|medium|high|xhigh|max>`): an explicit, written
-//      acceptance that it runs at that effort, so the inheritance is no longer silent. The value
-//      is recorded, not enforced; Claude Code offers no way to enforce it.
+//   2. The launch has an effort: an agent without one inherits the session's silently (0030).
+//      Claude Code takes `effort` from the Agent tool input, and it wins over the definition's
+//      effort, which wins over the session's (0054, probe on 2.1.346). So the effort is, in
+//      this order: a valid `effort` on the launch (low|medium|high|xhigh|max); the definition's
+//      own; the user's `agents.defaultEffort` entry. A launch effort has a ceiling: low, medium
+//      or high pass; xhigh or max are denied unless the definition or agents.defaultEffort
+//      already sets that level or a higher one (every agent alike, judge included).
+//      With none of the three the launch is denied:
+//      that covers the built-ins (general-purpose, Explore, Plan...), which have no definition
+//      here, and a plugin agent that declares none (looked up in the installed plugins).
+//      `agents.defaultEffort` in .dotai/config.yaml (`<agent>: <low|medium|high|xhigh|max>`) is
+//      an explicit, written acceptance that the agent runs at that effort; the value is recorded,
+//      not enforced, and any launch effort overrides it.
 //   3. Opus only for allowlisted `<agent> <model>` lines of `model-allow.*.txt`, merged from
 //      ~/.dotai/tools/ and the project's .dotai/tools/ (dotai 0030). The base allows `judge`.
 // An allowed launch is appended to the delegate launch log (<pack home>/launches.jsonl, capped at
@@ -142,14 +146,16 @@ const level = v => {
   return EFFORTS.includes(l) ? l : null
 }
 
-// The effort a launch runs at: the definition's own (`effort`, or `claudecode.effort` in a rulesync
-// source), else the user's written acceptance in agents.defaultEffort. Returns { def, effort,
-// declared } with effort null when neither names a level.
-export function resolveEffort(name, { root = null, configDir, defaultEffort = {} } = {}) {
+// The effort a launch runs at, in the order Claude Code applies it: the launch's own (`effort` in
+// the Agent tool input), the definition's (`effort`, or `claudecode.effort` in a rulesync source),
+// then the user's written acceptance in agents.defaultEffort. Returns { def, launched, declared,
+// accepted, effort } with effort null when none names a level.
+export function resolveEffort(name, { root = null, configDir, defaultEffort = {}, launchEffort } = {}) {
   const def = findAgent(name, { root, configDir })
+  const launched = level(launchEffort)
   const declared = def ? level(def.fm.effort ?? def.fm.claudecode?.effort) : null
   const accepted = level(defaultEffort[name] ?? defaultEffort[bare(name)])
-  return { def, declared, effort: declared ?? accepted }
+  return { def, launched, declared, accepted, effort: launched ?? declared ?? accepted }
 }
 
 // input: the Agent tool input. Returns null or { decision: 'deny', reason }.
@@ -159,13 +165,25 @@ export function decide(input, { root = null, configDir, allow = new Set(), defau
   if (!model) {
     return { decision: 'deny', reason: `agent guard: every launch names its model. ${criterion(allow)} Retry with model set.` }
   }
-  const { def, effort } = resolveEffort(name, { root, configDir, defaultEffort })
+  const { def, effort, launched, declared, accepted } = resolveEffort(name, { root, configDir, defaultEffort, launchEffort: input?.effort })
+  // Ceiling (0054): a launch may pass up to `high`; xhigh or max only when the definition or
+  // agents.defaultEffort already sets that level or a higher one.
+  const rank = l => (l ? EFFORTS.indexOf(l) : -1)
+  const ceiling = Math.max(rank('high'), rank(declared), rank(accepted))
+  if (launched && rank(launched) > ceiling) {
+    return {
+      decision: 'deny',
+      reason:
+        `agent guard: a launch may pass effort low, medium or high; ${launched} is above the ceiling for ${name}, whose definition and agents.defaultEffort set no level that high. ` +
+        `Pass high or lower, or, to accept ${launched} for this agent, name it under agents.defaultEffort in .dotai/config.yaml (or set it in the agent's definition).`,
+    }
+  }
   if (!effort) {
     const what = def ? `the definition of ${name} declares no effort` : `${name} has no agent definition with a declared effort (built-in agents inherit the session effort)`
     return {
       decision: 'deny',
       reason:
-        `agent guard: ${what}, so it would run at the session's effort. Launch a pack agent instead: ${ROSTER}. ` +
+        `agent guard: ${what}, and the launch passes none, so it would run at the session's effort. Pass \`effort\` on the launch (${EFFORTS.join(', ')}) or launch a pack agent: ${ROSTER}. ` +
         `To accept this agent anyway, name it under agents.defaultEffort in .dotai/config.yaml.`,
     }
   }
@@ -195,7 +213,9 @@ function loadDefaultEffort(cwd) {
 // The `start` entry of an allowed launch, in the backend's log format (standalone README).
 export function launchEntry(input, { root = null, configDir, defaultEffort = {} } = {}, now = Date.now()) {
   const name = String(input?.subagent_type ?? '') || 'general-purpose'
-  const { effort } = resolveEffort(name, { root, configDir, defaultEffort })
+  const { effort, launched, declared } = resolveEffort(name, { root, configDir, defaultEffort, launchEffort: input?.effort })
+  // Extra fields on an override: readers of the log (readLog, the tree, the statusline) ignore them.
+  const override = launched ? { launchEffort: launched, definitionEffort: declared ?? '' } : {}
   return {
     id: `cc-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     event: 'start',
@@ -205,6 +225,7 @@ export function launchEntry(input, { root = null, configDir, defaultEffort = {} 
     agent: name,
     model: String(input?.model ?? '').trim(),
     effort: effort ?? '',
+    ...override,
     title: String(input?.description ?? '').slice(0, 120) || name,
     kind: 'subagent',
   }

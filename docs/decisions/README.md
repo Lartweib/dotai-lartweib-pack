@@ -34,7 +34,7 @@ Links to engine records use their GitHub URL, `https://github.com/Lartweib/dotai
 | [0026](0026-mods-incident-and-value.md) | Mods in the reference pack: incident and open value | accepted | 2026-10-23 |
 | [0027](0027-review-rounds-preset-in-the-tracker.md) | Review cards are a `review-rounds` preset of the external tracker | accepted | 2026-10-24 |
 | [0028](0028-standalone-and-orca-variants.md) | The reference pack's `standalone` and `orca` variants (partially superseded by 0031) | accepted | 2026-10-24 |
-| [0030](0030-explicit-model-and-effort-enforcement.md) | Explicit model and effort: enforcement by definition | accepted | 2026-10-26 |
+| [0030](0030-explicit-model-and-effort-enforcement.md) | Explicit model and effort: enforcement by definition (partially superseded by 0054) | accepted | 2026-10-26 |
 | [0031](0031-orca-single-delegation-terminal-agy-p.md) | Single delegation in the `orca` variant: Orca terminal running `agy -p` | accepted | 2026-10-26 |
 | [0032](0032-variant-parity-by-use-case.md) | Variant parity by use case | accepted | 2026-10-26 |
 | [0033](0033-coexist-with-orca-installed-skills.md) | Coexist with the skills Orca installs | accepted | 2026-10-28 |
@@ -58,6 +58,7 @@ Links to engine records use their GitHub URL, `https://github.com/Lartweib/dotai
 | [0051](0051-session-continuity.md) | Session continuity: mechanical summary at session end, latest three injected per project | accepted | 2026-12-04 |
 | [0052](0052-orchestrator-delegates-all-work.md) | The main session orchestrates and delegates all work (partially superseded by 0053) | accepted | 2026-12-04 |
 | [0053](0053-relax-pure-orchestrator-rule.md) | Relax the pure-orchestrator rule: the main session does small work itself | accepted | 2026-12-12 |
+| [0054](0054-launch-effort-in-the-agent-guard.md) | The agent guard accepts an effort set on the launch | accepted | 2026-12-14 |
 
 ## Superseded (history only)
 

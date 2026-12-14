@@ -57,7 +57,7 @@ Installed once, valid for any project and for the three harnesses (Claude Code a
 | No output style (decided 2026-11-01). Brevity, one thing at a time, verify before agreeing and the language split are already in the core `AGENTS.md`; it adds "tone: neutral and warm" (~10 tokens) | — | 0 | ~2,000 today with the Gentleman style [M, Q2]; dropping it also removes duplicated rules |
 | `delegate` skill (how and when Claude orchestrates agy) | skills | ~100 [I] | Replaces per-project redefinition |
 | Base skill and agent descriptions | — | ≤500 [M, 05] | Versus ~7k of skills + ~2k of agents today |
-| **`PreToolUse` hook on `Agent`**: requires `model` | settings | 0 | Strict, with the selection criterion in the rejection and an Opus allowlist by role ([0030](decisions/0030-explicit-model-and-effort-enforcement.md)). Effort cannot be set per launch in Claude Code: it comes from the subagent definition (0030; agents without a declared effort, generic built-ins included, are rejected) |
+| **`PreToolUse` hook on `Agent`**: requires `model` | settings | 0 | Strict, with the selection criterion in the rejection and an Opus allowlist by role ([0030](decisions/0030-explicit-model-and-effort-enforcement.md)). Effort comes from the launch (`effort` in the `Agent` input), else the subagent definition, else `agents.defaultEffort`; a launch effort above `high` is denied unless the definition or `agents.defaultEffort` sets that level or more; a launch with none, generic built-ins included, is rejected ([0054](decisions/0054-launch-effort-in-the-agent-guard.md), proved on Claude Code 2.1.346) |
 | **Hook that requires a `timeout`** on test commands and long calls | settings | 0 | Prevents the 7 h and 5 h hangs |
 | `BASH_DEFAULT_TIMEOUT_MS=600000`, `BASH_MAX_TIMEOUT_MS=1800000` (2026-10-31). From real foreground Bash calls: p90 about a minute, p99 under ten minutes; the most-used explicit values were 600000 and 1800000. Calls over 1 h were wait loops, not work | settings (env) | 0 | Bash duration analysis, 2026-10-31 (internal research, not published) |
 | Generic guards: `git stash`, `git reset --hard` and `taskkill /IM` ask the author for approval (rejected in headless runs); `taskkill /PID` passes ([0038](decisions/0038-base-bash-guards-ask-and-deny.md)) | common core + per-harness adapter | 0 | `guard_core` core with tests, thin adapters (internal research (not published): harness discovery) |
@@ -75,7 +75,7 @@ Installed once, valid for any project and for the three harnesses (Claude Code a
 | agy | +~13,200 from `GEMINI.md` (52.8 KB) [M] | Same caps as Claude Code ([0046](decisions/0046-split-always-on-budget.md)) | `GEMINI.md` replaced by the same core `AGENTS.md`. agy limit: 24 KB per file and 20k tokens of always-on rules (internal research (not published): state of the art) |
 | OpenCode | ~3,000 (global `AGENTS.md`) [M] | Same core, or nothing | Occasional use |
 
-The budget is verifiable: `dotai doctor` should measure the tokens of the first request, report rules, listing and total separately, warn at 4,000 and fail at 5,000 ([0046](decisions/0046-split-always-on-budget.md); engine question). Subagents pay the same prefix, which is why the savings multiply.
+The budget is verifiable, but no engine check exists yet: `dotai doctor` should measure the tokens of the first request, report rules, listing and total separately, warn at 4,000 and fail at 5,000 ([0046](decisions/0046-split-always-on-budget.md); engine question, [dotai 0007](https://github.com/Lartweib/dotai/blob/main/docs/decisions/0007-always-on-context-budget.md) is proposed). Until then `dotai-analyze` and manual measurement are the checks. Subagents pay the same prefix, which is why the savings multiply.
 
 **Measured 2026-11-02 (measurement 2, [0008](decisions/0008-always-on-budget-values.md) update) [M]:** in Claude Code the assembled base adds +1,759 tokens to a bare first request (30,938), 55% of the then 3,200 cap; base plus `godot` +2,331; base plus eight profiles +4,977. The base's real cost is about 1.7× the static estimate (static base 1,048: core rule 831, skill listing 113, agent listing 104; static profiles from 291 for `godot` to 0 for `seo`). Consequences:
 
@@ -165,9 +165,9 @@ Revises the table in [0001](decisions/0001-workflows-by-task-type.md) (supersede
 
 | Task type | Workflow | Default verification | Cap | Source |
 |---|---|---|---|---|
-| Small change (the diff fits in one sentence) | Direct prompt, no plan | One executable check (`check` script) | 1 attempt + 1 correction; then `/clear` and rephrase | Internal research (not published) |
-| Bug | Failing test → fix → verify | The reproducing test passes + a bounded suite | 2 failed corrections → clear the context | Internal research (not published) |
-| Medium change | Plan mode → implement → fresh-context review (`plan-then-do`) | Check + 1 fresh reviewer focused on the dominant risk, correctness gaps only | 1 review pass + 1 correction | Internal research (not published) |
+| Small change (the diff fits in one sentence) | Direct prompt, no plan | One executable check (`check` script) | 1 attempt + 1 correction; then stop, report, suggest `/clear` and a rephrase | Internal research (not published) |
+| Bug | Failing test → fix → verify | The reproducing test passes + a bounded suite | 2 failed corrections → stop, report, suggest `/clear` | Internal research (not published) |
+| Medium change | Plan mode → implement → fresh-context review (`plan-then-do`) | Check + 1 fresh reviewer focused on the dominant risk, correctness gaps only (skipped for docs, comment or formatting changes, exploratory work, a bug whose reproducing test now passes and work already reviewed, [0036](decisions/0036-single-reviewer-by-focus.md)) | 1 review pass + 1 correction | Internal research (not published) |
 | Large feature | Interview → self-contained `SPEC.md` → new session (`interview-spec`) | End-to-end verification written at the end of the spec | One new session per milestone | Internal research (not published) |
 | **High risk or many verifiable milestones** (changed) | `spec-gated`: per-change spec (delta) + milestones with criteria + fresh review; SDD is not installed ([0020](decisions/0020-drop-sdd-lightweight-task-router.md)) | Milestone by milestone + fresh review | 1 bounded correction, then escalate | Internal research (not published) |
 | Exploratory / game feel | `explore-loop`: checkpoints, `/rewind`, minimal spec or none | Visual verification (GIF/capture); the owner decides | Taste: 1 round + 1 check. Engine correctness: gate measured against its noise band; phase budget (one Godot game project: 12 iterations, then an arbiter) | Internal research (not published) |
@@ -249,3 +249,31 @@ The decisions that were in this section were migrated to individual records (one
 ## 9. Open questions
 
 Questions that require a decision from the maintainer or a measurement are in [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md). Resolved ones were removed: they are recorded in the corresponding decisions.
+
+---
+
+## 10. How the layers stack, with an example
+
+Moved here from the root README. The rules themselves belong to the engine ([PACK-FORMAT, merge rules](https://github.com/Lartweib/dotai/blob/main/docs/PACK-FORMAT.md#merge-rules)); this is the summary for this pack.
+
+**Order.** At user scope, installed once per machine by `dotai install`: the base, then the variant (`standalone` or `orca`) on top of it, then dotai's own onboarding (the `dotai-profiles` skill and its `SessionStart` hook, generated by the engine, [0047](decisions/0047-adopt-dotai-owned-onboarding.md)). At project scope, applied by `dotai apply`: the profiles, as peers with no order among them. Every merge is a union, a declared override or an error, so a later layer cannot silently replace what an earlier one ships.
+
+| What | How layers combine |
+|---|---|
+| Skills, subagents, rules, MCP servers | One name, one owner. The same name in two layers is an error unless the later one declares an override; a profile can never reuse a base or variant name. |
+| Hooks and permissions | Union in layer order: a later layer appends entries and never removes or changes one. |
+| Settings (statusline, env) | A later layer replaces a value only with a declared override; two profiles setting the same key is an error. |
+| Tools | The base and the variant share `~/.dotai/tools/`, so the same file in both is an error; profiles install to the project's `.dotai/tools/`. |
+| Root rule | Only the base provides it. |
+
+User and project scope write separate files. Where both set something, the harness decides which wins (Claude Code, for one, prefers the project).
+
+**Example: two projects, one install.** The user scope (base plus `standalone`) is the same in both projects: the `core` rule, the `delegate`, `memory` and `spec` skills, the guard hooks, the five subagents, the statusline and the `delegate-backend` tool. Only the profiles differ.
+
+| Project | Profiles applied | What they add |
+|---|---|---|
+| A: a Next.js site on Cloudflare Workers | `web` | `web` rule; `web-check` hook on stop |
+| | `ui` | `lartweib-taste` and `browser-tooling` skills; `ui-shot` tool |
+| | `cloudflare` | `cloudflare` rule; `wrangler` and `workers-best-practices` skills |
+| B: a Godot 4 game | `godot` | `godot` rule; `godot-gdscript` skill; `godot-guard` and `godot-state` hooks; `godot-run` tool |
+| | `autonomous-orchestra` | `autonomous-orchestra` skill; `orchestra-lanes` tool |

@@ -51,3 +51,7 @@ Externals a profile expects count toward its listing. Onboarding (`dotai-analyze
 - Claude Code skills docs: the listing budget scales at 1% of the context window and drops descriptions on overflow; an entry is truncated at 1,536 characters; `skillOverrides` `"name-only"` lists a skill without its description (https://code.claude.com/docs/en/skills, "Skill descriptions are cut short").
 - IFScale, instruction-following at scale (https://arxiv.org/abs/2507.11538).
 - Chroma, Context Rot (https://research.trychroma.com/context-rot).
+
+## Update 2026-12-14: the check does not exist yet
+
+The first paragraph's reference to 0008, "`dotai doctor` checks it", is the engine's intent, not a fact: re-checked against the engine, `dotai doctor` reports drift only, and [dotai 0007](https://github.com/Lartweib/dotai/blob/main/docs/decisions/0007-always-on-context-budget.md) is still proposed. Neither this pack's `scripts/check.mjs` nor the engine enforces the caps; `dotai-analyze` and manual measurement do.

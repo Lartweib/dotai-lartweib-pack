@@ -1,8 +1,8 @@
 # Runtime
 
-- **Status:** design, no code. Describes the planned runtime of the reference pack as decided.
+- **Status:** implemented (pack v0.4.0). Describes the runtime of the reference pack as built and decided; only sections 3.b and 4 (the agent guard) were re-checked against the code, on 2026-12-14; the rest was last verified on the `verified-at` date.
 - **verified-at:** 2026-11-01
-- **covers:** [0008](decisions/0008-always-on-budget-values.md), [0009](decisions/0009-directional-delegation-with-quota-config.md), [0010](decisions/0010-onboarding-profile-classification.md), [0014](decisions/0014-base-principles-scripts-hooks-deny.md), [0016](decisions/0016-review-web-approval-by-criterion-type.md), [0017](decisions/0017-statusline-in-base.md), [0030](decisions/0030-explicit-model-and-effort-enforcement.md), [0019](decisions/0019-quota-cap-by-who-is-in-charge.md), [0020](decisions/0020-drop-sdd-lightweight-task-router.md), [0021](decisions/0021-orca-extend-dont-fork.md), [0022](decisions/0022-delegate-visible-orca-backend.md), [0023](decisions/0023-workflows-by-task-type-v2.md), [0024](decisions/0024-sessions-by-topic-clean-context.md), [0027](decisions/0027-review-rounds-preset-in-the-tracker.md), [0028](decisions/0028-standalone-and-orca-variants.md), [0029](decisions/0029-reference-pack-v1-scope.md), [0034](decisions/0034-delegate-packaging-base-tool-variant-runners.md), [0031](decisions/0031-orca-single-delegation-terminal-agy-p.md), [0032](decisions/0032-variant-parity-by-use-case.md), [0033](decisions/0033-coexist-with-orca-installed-skills.md), [0035](decisions/0035-task-router-refinements.md), [0036](decisions/0036-single-reviewer-by-focus.md), [0037](decisions/0037-base-subagent-roster.md), [0038](decisions/0038-base-bash-guards-ask-and-deny.md), [0039](decisions/0039-artifact-reads-guarded-by-size.md), [0040](decisions/0040-project-onboarding-and-on-demand-profiles.md), [0041](decisions/0041-engram-via-cli-and-hooks.md), [0042](decisions/0042-memory-save-policy.md), [0051](decisions/0051-session-continuity.md)
+- **covers:** [0008](decisions/0008-always-on-budget-values.md), [0009](decisions/0009-directional-delegation-with-quota-config.md), [0010](decisions/0010-onboarding-profile-classification.md), [0014](decisions/0014-base-principles-scripts-hooks-deny.md), [0016](decisions/0016-review-web-approval-by-criterion-type.md), [0017](decisions/0017-statusline-in-base.md), [0030](decisions/0030-explicit-model-and-effort-enforcement.md), [0019](decisions/0019-quota-cap-by-who-is-in-charge.md), [0020](decisions/0020-drop-sdd-lightweight-task-router.md), [0021](decisions/0021-orca-extend-dont-fork.md), [0022](decisions/0022-delegate-visible-orca-backend.md), [0023](decisions/0023-workflows-by-task-type-v2.md), [0024](decisions/0024-sessions-by-topic-clean-context.md), [0027](decisions/0027-review-rounds-preset-in-the-tracker.md), [0028](decisions/0028-standalone-and-orca-variants.md), [0029](decisions/0029-reference-pack-v1-scope.md), [0034](decisions/0034-delegate-packaging-base-tool-variant-runners.md), [0031](decisions/0031-orca-single-delegation-terminal-agy-p.md), [0032](decisions/0032-variant-parity-by-use-case.md), [0033](decisions/0033-coexist-with-orca-installed-skills.md), [0035](decisions/0035-task-router-refinements.md), [0036](decisions/0036-single-reviewer-by-focus.md), [0037](decisions/0037-base-subagent-roster.md), [0038](decisions/0038-base-bash-guards-ask-and-deny.md), [0039](decisions/0039-artifact-reads-guarded-by-size.md), [0040](decisions/0040-project-onboarding-and-on-demand-profiles.md), [0041](decisions/0041-engram-via-cli-and-hooks.md), [0042](decisions/0042-memory-save-policy.md), [0051](decisions/0051-session-continuity.md), [0053](decisions/0053-relax-pure-orchestrator-rule.md), [0054](decisions/0054-launch-effort-in-the-agent-guard.md)
 
 This document is a map of how the reference pack behaves at runtime. The engine that installs it is described in [the engine's ARCHITECTURE.md](https://github.com/Lartweib/dotai/blob/main/docs/ARCHITECTURE.md), and the format this pack follows in [PACK-FORMAT.md](https://github.com/Lartweib/dotai/blob/main/docs/PACK-FORMAT.md). The why lives in the [decision records](decisions/README.md) and the detail in [DESIGN.md](DESIGN.md). Anything not yet decided is marked as pending and points to [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md). Anything not stated by a source document is marked `(inferred)`.
 
@@ -134,7 +134,7 @@ sequenceDiagram
 
 ### 3.b Subagent launch under the strict hook
 
-Decided in [0030](decisions/0030-explicit-model-and-effort-enforcement.md): in Claude Code effort cannot be set per launch, so the hook requires `model` and effort comes from the subagent definition ([dotai 0024](https://github.com/Lartweib/dotai/blob/main/docs/decisions/0024-models-declared-per-harness-no-tiers.md), [HARNESS-NOTES](https://github.com/Lartweib/dotai/blob/main/docs/HARNESS-NOTES.md)). The hook guarantees the model is present; the log measures the quality of the choice.
+Decided in [0030](decisions/0030-explicit-model-and-effort-enforcement.md) and [0054](decisions/0054-launch-effort-in-the-agent-guard.md): the hook requires `model`, and an effort from the launch (`effort` in the `Agent` input, which Claude Code applies over the definition's), else the subagent definition, else the user's `agents.defaultEffort`; a launch effort of `xhigh` or `max` is denied unless the definition or `agents.defaultEffort` already sets that level or a higher one ([dotai 0024](https://github.com/Lartweib/dotai/blob/main/docs/decisions/0024-models-declared-per-harness-no-tiers.md), [HARNESS-NOTES](https://github.com/Lartweib/dotai/blob/main/docs/HARNESS-NOTES.md)). The hook guarantees the model and a level are present; the log records the effective effort and measures the quality of the choice.
 
 ```mermaid
 sequenceDiagram
@@ -145,13 +145,16 @@ sequenceDiagram
 
   CC->>H: Agent without model
   H-->>CC: deny with the selection criterion
-  Note over H,CC: Haiku for mechanical work, Sonnet to execute and explore,<br/>Opus to design, judge and arbitrate.<br/>Effort is not in tool_input: it comes from the subagent definition
-  CC->>H: Agent with model
+  Note over H,CC: Haiku for mechanical work, Sonnet to execute and explore,<br/>Opus to design, judge and arbitrate.
+  CC->>H: Agent with model, no effort on the launch or in its definition
+  H-->>CC: deny: pass effort or launch a pack agent
+  Note over H,CC: Effort order: the launch's tool_input.effort,<br/>then the definition's, then agents.defaultEffort (0054).<br/>A launch effort above high is denied unless the definition<br/>or agents.defaultEffort sets that level or more
+  CC->>H: Agent with model and an effort
   alt Opus with a generic agent or outside the role allowlist
     H-->>CC: deny with explanation
   else Within the allowlist
     H->>S: allow
-    H->>L: record role, model, definition effort and description
+    H->>L: record role, model, effective effort and description
   end
 ```
 
@@ -226,14 +229,14 @@ flowchart TD
   CLS{"Does it authorize a change?"}
   CLS -- "no" --> ANS["Answer or research, without editing"]
   CLS -- "yes" --> TYPE{"Type and risk"}
-  TYPE --> S1["Small change: one worker, one check"]
-  TYPE --> S2["Bug: one worker per bug: failing test, fix, verify"]
-  TYPE --> S3["Medium change: plan, workers implement, fresh review"]
+  TYPE --> S1["Small change: the main session, one check"]
+  TYPE --> S2["Bug: failing test, fix, verify; a worker when large"]
+  TYPE --> S3["Medium change: plan, implement (workers for the large parts), fresh review"]
   TYPE --> S4["Large feature: interview, SPEC.md, new session"]
   TYPE --> S5["High risk: per-change spec, milestones, fresh review"]
   TYPE --> S6["Exploratory: checkpoints and visual verification"]
   TYPE --> S7["Autonomous backlog: ingredients, caps, separate verifier"]
-  TYPE --> S8["Audit or research: bounded workflow"]
+  TYPE --> S8["Audit or research: bounded workflow, delegate first"]
   S1 --> RUN
   S2 --> RUN
   S3 --> RUN
@@ -242,12 +245,12 @@ flowchart TD
   S6 --> RUN
   S7 --> RUN
   S8 --> RUN
-  RUN["Run with declared model and effort, and decide whether to delegate to agy"] --> QUOTA{"Work mode"}
+  RUN["Small work in the main session; large, long-output or broad work to subagents or delegate, with declared model and effort"] --> QUOTA{"Work mode"}
   QUOTA -- "interactive" --> SOFT["Soft cap: at the threshold, notify and ask"]
   QUOTA -- "autonomous" --> HARD["Hard cap: stop, save state and report"]
   SOFT --> DONE
   HARD --> DONE
-  DONE{"Task closed?"} -- "yes" --> HAND["Write handoff and suggest /clear"]
+  DONE{"Task closed?"} -- "yes" --> HAND["The main session writes the handoff and suggests /clear"]
   DONE -- "no" --> IN
 ```
 
@@ -256,10 +259,10 @@ The hard threshold is configuration of the base `delegate` tool at user scope ([
 ## 5. Invariants
 
 - agy as hub never delegates to Claude, neither directly, nor via its third-party pool, nor via OpenCode with API. Exhaustion is resolved by deferring and notifying ([0009](decisions/0009-directional-delegation-with-quota-config.md)).
-- No silent inheritance ([0030](decisions/0030-explicit-model-and-effort-enforcement.md)): every Claude Code delegation declares `model` (the hook rejects it otherwise) and effort is fixed in each pack subagent's definition (agents without a declared effort, generic built-ins included, are rejected); every `delegate` job declares model and effort, validated as a pair ([0022](decisions/0022-delegate-visible-orca-backend.md)).
+- No silent inheritance ([0030](decisions/0030-explicit-model-and-effort-enforcement.md)): every Claude Code delegation declares `model` (the hook rejects it otherwise) and an effort: on the launch, else in the agent's definition (every pack subagent declares one), else named in `agents.defaultEffort`; a launch effort above `high` needs the definition or `agents.defaultEffort` to set that level or more; a launch with none, generic built-ins included, is rejected ([0054](decisions/0054-launch-effort-in-the-agent-guard.md)); every `delegate` job declares model and effort, validated as a pair ([0022](decisions/0022-delegate-visible-orca-backend.md)).
 - Quota thresholds and the preferred pool are configuration of the base `delegate` tool at user scope, not chat and not profile content ([0034](decisions/0034-delegate-packaging-base-tool-variant-runners.md)). Soft cap in interactive mode, hard cap in autonomous mode ([0019](decisions/0019-quota-cap-by-who-is-in-charge.md)).
 - Mods are installed per project, never at user level ([dotai 0011](https://github.com/Lartweib/dotai/blob/main/docs/decisions/0011-mods-always-project-scoped.md)). The panel, after v1 ([0029](decisions/0029-reference-pack-v1-scope.md)), has per-project extension sections ([DESIGN §7](DESIGN.md#7-delegate-and-quota-routing)).
-- Always-on budget, real tokens, both harnesses: rules ≤ 2,500, listing ≤ ~2,000 (≤ ~100 per entry), total warn 4,000 and fail 5,000, measured by `dotai doctor` (engine question). ([0046](decisions/0046-split-always-on-budget.md))
+- Always-on budget, real tokens, both harnesses: rules ≤ 2,500, listing ≤ ~2,000 (≤ ~100 per entry), total warn 4,000 and fail 5,000. No engine check measures it yet (the engine's `doctor` reports drift only; [dotai 0007](https://github.com/Lartweib/dotai/blob/main/docs/decisions/0007-always-on-context-budget.md) is proposed), so `dotai-analyze` and manual measurement are the checks. ([0046](decisions/0046-split-always-on-budget.md))
 - Scripts and CLI before MCP; policy in config and hooks, not in prompt text. ([0014](decisions/0014-base-principles-scripts-hooks-deny.md))
 - Review cards live in an external tracker consumed through the pack; it runs locally and works with agy as hub and without internet ([0027](decisions/0027-review-rounds-preset-in-the-tracker.md)).
 - dotai does not depend on Orca: the `standalone` variant's headless backend always works ([0022](decisions/0022-delegate-visible-orca-backend.md), [0028](decisions/0028-standalone-and-orca-variants.md)). Orca is not forked ([0021](decisions/0021-orca-extend-dont-fork.md)).

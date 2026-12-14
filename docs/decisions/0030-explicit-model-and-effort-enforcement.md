@@ -40,3 +40,7 @@ The goal of 0018 stands; enforcement moves to definitions.
 
 - **Launch log.** The `Agent` hook appends each launch it allows to the delegate launch log (`<pack home>/launches.jsonl`, capped at `logMax`, the backend's format) as a `start` entry with `harness: "claudecode"`, the agent, the model, the effort of the definition launched and the description. `delegate-backend status` and the base statusline show Claude Code subagents and delegations in one tree. Denied launches are not logged.
 - **agy and OpenCode stay unhooked.** [HARNESS-NOTES](https://github.com/Lartweib/dotai/blob/main/docs/HARNESS-NOTES.md) verifies neither harness's subagent tool name nor its payload, so no matcher is guessed. OpenCode takes the model from the agent definition, and agy launches from the pack go through `delegate`, which validates the pair. Raised as an engine question: the subagent tool name and payload fields in agy and OpenCode `preToolUse`.
+
+## Update 2026-12-14: partially superseded by 0054
+
+[0054](0054-launch-effort-in-the-agent-guard.md) proved that Claude Code 2.1.346 takes `effort` from the `Agent` tool input, over the definition's. "Effort cannot be set per launch" and "rejects any agent whose definition does not declare effort" no longer hold as stated: the hook accepts an agent when the launch passes a valid effort, the definition declares one, or `agents.defaultEffort` names it, in that order of precedence, and logs the effective value. Required `model`, the Opus allowlist, the criterion in the rejection and the pack agents declaring their effort stand.

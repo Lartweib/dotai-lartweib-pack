@@ -53,3 +53,7 @@ Trial (Claude Code 2.1.336, Sonnet, `-p`, the new `core.md` loaded): asked "Fix 
 ## Update 2026-12-12: partially superseded by 0053
 
 [0053](0053-relax-pure-orchestrator-rule.md) relaxes the pure-orchestrator rule: the main session does small work itself and delegates work that is large, long-output, research or broad reading, or needing an independent review. "It never edits project files, explores the codebase or runs the work itself, whatever the size", the router's "all delegated" rows and "verify by a separate subagent, never the main session" no longer hold as stated. The guard is advisory by default (a note, the call runs); the denial described above is now opt-in strict mode, `DOTAI_ORCHESTRATOR=strict`. The coordination-file exceptions, the scoping to the main session, the signal (`agent_id`), the shell patterns and the escape hatch stand.
+
+## Update 2026-12-14: the budget is not checked by `scripts/check.mjs`
+
+The Consequences line saying the rules budget is checked by `scripts/check.mjs` was wrong: that script has no budget check, and the engine has none yet ([0046](0046-split-always-on-budget.md), update 2026-12-14).
