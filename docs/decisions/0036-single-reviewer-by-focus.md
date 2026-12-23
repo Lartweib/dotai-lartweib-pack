@@ -47,3 +47,7 @@ The pack ships one reviewer subagent, parameterized by focus:
 ## Update 2026-11-02: no `web` focus
 
 The `web` a11y/perf focus is dropped: no profile ships it. `web` became a framework, build and checks profile ([0044](0044-v1-profile-set.md)), and design review lives in the `ui` skills (`impeccable`, `web-design-guidelines`). The `godot` blind game-feel judgment is done by the base `judge` agent against criteria, not by a reviewer focus. The base reviewer's focuses (`correctness`, `security`, `docs-drift`) are unchanged.
+
+## Update 2026-12-23: no findings cap
+
+The cap of 5 findings is replaced by [0055](0055-reviewer-reports-every-finding.md): the reviewer reports every finding with severity and confidence. The rest of this record stands.

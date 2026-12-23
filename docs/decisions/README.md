@@ -40,7 +40,7 @@ Links to engine records use their GitHub URL, `https://github.com/Lartweib/dotai
 | [0033](0033-coexist-with-orca-installed-skills.md) | Coexist with the skills Orca installs | accepted | 2026-10-28 |
 | [0034](0034-delegate-packaging-base-tool-variant-runners.md) | `delegate` packaging: one base skill and tool, one runner per variant, thresholds in the tool | accepted | 2026-10-28 |
 | [0035](0035-task-router-refinements.md) | Task router refinements | accepted | 2026-10-30 |
-| [0036](0036-single-reviewer-by-focus.md) | One reviewer, chosen by focus and risk signals | accepted | 2026-10-30 |
+| [0036](0036-single-reviewer-by-focus.md) | One reviewer, chosen by focus and risk signals (partially superseded by 0055) | accepted | 2026-10-30 |
 | [0037](0037-base-subagent-roster.md) | Base subagent roster | accepted | 2026-10-30 |
 | [0038](0038-base-bash-guards-ask-and-deny.md) | Base Bash guards: ask for destructive commands, deny for denied paths | accepted | 2026-10-31 |
 | [0039](0039-artifact-reads-guarded-by-size.md) | Artifact reads are guarded by size, not denied | accepted | 2026-10-31 |
@@ -59,6 +59,7 @@ Links to engine records use their GitHub URL, `https://github.com/Lartweib/dotai
 | [0052](0052-orchestrator-delegates-all-work.md) | The main session orchestrates and delegates all work (partially superseded by 0053) | accepted | 2026-12-04 |
 | [0053](0053-relax-pure-orchestrator-rule.md) | Relax the pure-orchestrator rule: the main session does small work itself | accepted | 2026-12-12 |
 | [0054](0054-launch-effort-in-the-agent-guard.md) | The agent guard accepts an effort set on the launch | accepted | 2026-12-14 |
+| [0055](0055-reviewer-reports-every-finding.md) | The reviewer reports every finding | accepted | 2026-12-23 |
 
 ## Superseded (history only)
 
