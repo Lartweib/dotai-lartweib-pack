@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.4.1...v0.4.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **reviewer:** report every finding and clean up dated prompt text ([#27](https://github.com/Lartweib/dotai-lartweib-pack/issues/27)) ([89301da](https://github.com/Lartweib/dotai-lartweib-pack/commit/89301da3858574ea6681a3e4732fe43622880955))
+
 ## [0.4.1](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.4.0...v0.4.1) (2026-12-14)
 
 
