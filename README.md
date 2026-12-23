@@ -1,6 +1,6 @@
 # dotai-lartweib-pack
 
-[![dotai pack](https://raw.githubusercontent.com/lartweib/dotai/main/docs/images/badge-dotai-pack.svg)](https://github.com/Lartweib/dotai)
+[![dotai pack](https://raw.githubusercontent.com/lartweib/dotai/main/docs/images/badge-dotai-pack.svg)](https://github.com/Lartweib/dotai) [![Latest release](https://img.shields.io/github/v/release/Lartweib/dotai-lartweib-pack)](https://github.com/Lartweib/dotai-lartweib-pack/releases/latest)
 
 A configuration for AI coding agents that limits token and quota use: short rules say what to do, and hooks and settings back the ones that matter. It is a pack for [dotai](https://github.com/Lartweib/dotai), a cross-harness configuration engine, and targets Claude Code and Google Antigravity CLI (agy), with OpenCode for occasional use. dotai is the neutral engine; this pack is the opinionated distribution on top, as LazyVim is to Neovim. It is for developers who use these agents daily.
 
