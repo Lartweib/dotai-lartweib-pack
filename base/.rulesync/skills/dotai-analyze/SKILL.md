@@ -7,7 +7,7 @@ metadata:
 
 # dotai-analyze
 
-Clash cleanup only: dotai's `dotai-profiles` skill chooses and applies profiles (pack 0047). Run after an apply, or when the user asks. Read-only until the user approves. Rules and tables: [references/detection.md](references/detection.md).
+Clash cleanup only: dotai's `dotai-profiles` skill chooses and applies profiles. Run after an apply, or when the user asks. Read-only until the user approves. Rules and tables: [references/detection.md](references/detection.md).
 
 1. Read the applied profiles from `.dotai/state.json` (`profiles`). Without it, say that `dotai-profiles` proposes them, and check only against the base.
 2. Find clashes with the pack and the applied profiles: old rules files, same-name skills and agents, duplicate hooks, user plugins and outdated CLIs (reference, Clashes).

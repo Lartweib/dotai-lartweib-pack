@@ -7,7 +7,7 @@ metadata:
 
 # memory
 
-Engram CLI, pinned v1.20.0 (0041). Cross-project facts always use `--project global --scope personal`.
+Engram CLI, pinned v1.20.0. Cross-project facts always use `--project global --scope personal`.
 
 ## Recall
 
@@ -15,7 +15,7 @@ Engram CLI, pinned v1.20.0 (0041). Cross-project facts always use `--project glo
 
 ## Save
 
-- Only: user preferences and feedback, non-obvious tool or environment gotchas, cross-project conventions (0042).
+- Only: user preferences and feedback, non-obvious tool or environment gotchas, cross-project conventions.
 - Never: what the repo records (ADR, commit, docs), per-step progress, or a session summary (the `PreCompact`, `SessionEnd` and `Stop` hooks write it).
 - Per-project facts not in the repo go to the project `MEMORY.md`, not Engram.
 - When: a decision closes or something non-obvious appears, not after each step.
