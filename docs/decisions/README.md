@@ -60,6 +60,7 @@ Links to engine records use their GitHub URL, `https://github.com/Lartweib/dotai
 | [0053](0053-relax-pure-orchestrator-rule.md) | Relax the pure-orchestrator rule: the main session does small work itself | accepted | 2026-12-12 |
 | [0054](0054-launch-effort-in-the-agent-guard.md) | The agent guard accepts an effort set on the launch | accepted | 2026-12-14 |
 | [0055](0055-reviewer-reports-every-finding.md) | The reviewer reports every finding | accepted | 2026-12-23 |
+| [0056](0056-taste-concept-first-and-technique-vocabulary.md) | `lartweib-taste` puts the concept first and names techniques | accepted | 2026-12-23 |
 
 ## Superseded (history only)
 

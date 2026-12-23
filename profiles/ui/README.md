@@ -6,11 +6,15 @@ Design skills and browser capture for any project with a UI: web, Godot and tool
 
 | Path | What |
 |---|---|
-| `.rulesync/skills/lartweib-taste/` | The maintainer's expectations for any UI; sets no style (0044) |
+| `.rulesync/skills/lartweib-taste/` | The maintainer's expectations for any UI; sets no style (0044). Concept first, one signature interaction, and `references/techniques.md`: design and motion techniques by name, with when each fits (0056) |
 | `.rulesync/skills/browser-tooling/` | agent-browser vs Playwright split, capture rules (adapted from the maintainer's draft) |
 | `dotai/tools/ui-shot.mjs` (+ `.sh`, `.ps1`) | Repeatable capture: one `{ok, title, errors, path, engine}` line per viewport. Playwright first (the project's own); when it is missing or fails to launch (not when the page errors), agent-browser on PATH (one isolated session; console and page errors, no HTTP status codes), with a one-line `fallback` reason. Neither available: one `ok: false` line saying how to install either |
 | `dotai/tools/read-size.ui.txt` | Paths for the base size-based Read hook |
 | `tests/` | `node --test "profiles/ui/tests/*.test.mjs"` |
+
+## Credits
+
+`lartweib-taste` is original text; no upstream text is copied. It adapts ideas from [`emilkowalski/skills`](https://github.com/emilkowalski/skills) (MIT: motion by frequency, roles in a choreography, worst-case data), [`pbakaus/impeccable`](https://github.com/pbakaus/impeccable) (Apache-2.0: naming the category's usual page and its opposite, the removal test, checking motion as motion) and Anthropic's [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) (Apache-2.0: design choices grounded in the subject).
 
 ## External items (not shipped)
 
