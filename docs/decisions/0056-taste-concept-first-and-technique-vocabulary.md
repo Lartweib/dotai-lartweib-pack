@@ -28,6 +28,8 @@ Three research reports (2026-12-23) found:
 
 The author still saw AI habits in the preferred one: a small label above the heading, short paired phrases, and the colors. Both builds had landed on the same night blue, teal and amber.
 
+**Second build, 2026-12-24.** The corrected skill together with `impeccable` 4.13.20, on another invented brief, with no control. The author judged it good enough to adopt. The three habits and the obvious palette did not come back; three equal price cards did. `impeccable` dealt a direction foreign to the business and the builder dropped it for one taken from the product. It took 324k tokens. The brief, the skill text and `impeccable` all changed at once, so it does not show what `impeccable` adds.
+
 ## Decision
 
 `lartweib-taste` keeps its role and precedence and gains:
@@ -37,6 +39,7 @@ The author still saw AI habits in the preferred one: a small label above the hea
 3. **Pace by frequency:** slow for what is seen once, quick for what is used all day.
 4. **A floor for strong effects**, and motion checked as motion, not in a still.
 5. **Habits left out by default,** including the author's three, unless the concept asks for them.
+6. **The last word on the concept,** also over a direction that `impeccable` deals.
 
 ## Considered options
 
@@ -46,14 +49,15 @@ The author still saw AI habits in the preferred one: a small label above the hea
 
 ## Consequences
 
-- Good: no always-on cost; the description goes from 224 to under 200 characters, inside the limit of [0046](0046-split-always-on-budget.md).
+- Good: almost no always-on cost: the catalogue loads on demand and the description (175 characters) stays inside the limit of [0046](0046-split-always-on-budget.md).
 - Accepted cost: the skill body doubles, and builds cost more tokens.
-- Limits: one brief, one build per variant, without `impeccable`. The rules on palette, copy and carrying the concept through the page were written after the trial and are not tested.
+- Limits: one brief and one build per variant in the comparison, without `impeccable`. The rules on palette, copy and carrying the concept through the page came after it and were seen working in one build only.
+- Pending: whether `impeccable` earns its cost next to this skill.
 - When a technique fits is mostly judgement; correct the catalogue from use.
 
 ## Evidence
 
-- Research reports and trial, 2026-12-23 (internal research, not published).
+- Research reports, 2026-12-23, and both trials (internal research, not published).
 - Awwwards criteria: https://www.awwwards.com/about-evaluation/
 - Anthropic, improving frontend design through skills: https://claude.com/blog/improving-frontend-design-through-skills
 - Credits for adapted ideas: [ui profile README](../../profiles/ui/README.md#credits).

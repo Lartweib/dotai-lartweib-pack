@@ -24,6 +24,8 @@ Highest wins:
 2. This skill.
 3. The house rules of the other design skills. Their fixed bans and reject lists (fonts, monospace, eyebrows, gradients, glows, cream grounds, scroll effects) never veto a choice the product's concept calls for. Say in the report which rules you waived.
 
+The concept comes from section 2, also when another skill deals or assigns a direction (`impeccable` does for a new site): treat that one as one more candidate and give it the same swap test.
+
 ## 1. The bar
 
 - The target reaction is "you can tell it was made with love and care": premium and crafted, at award-site level. "Made by AI in 2 minutes" is a failure even when the page works.
