@@ -6,11 +6,15 @@ Design skills and browser capture for any project with a UI: web, Godot and tool
 
 | Path | What |
 |---|---|
-| `.rulesync/skills/lartweib-taste/` | The maintainer's expectations for any UI; sets no style (0044) |
+| `.rulesync/skills/lartweib-taste/` | The maintainer's expectations for any UI; sets no style (0044). Concept first, one signature interaction, and `references/techniques.md`: design and motion techniques by name, with when each fits (0056) |
 | `.rulesync/skills/browser-tooling/` | agent-browser vs Playwright split, capture rules (adapted from the maintainer's draft) |
 | `dotai/tools/ui-shot.mjs` (+ `.sh`, `.ps1`) | Repeatable capture: one `{ok, title, errors, path, engine}` line per viewport. Playwright first (the project's own); when it is missing or fails to launch (not when the page errors), agent-browser on PATH (one isolated session; console and page errors, no HTTP status codes), with a one-line `fallback` reason. Neither available: one `ok: false` line saying how to install either |
 | `dotai/tools/read-size.ui.txt` | Paths for the base size-based Read hook |
 | `tests/` | `node --test "profiles/ui/tests/*.test.mjs"` |
+
+## Credits
+
+`lartweib-taste` is original text; no upstream text is copied. It adapts ideas from [`emilkowalski/skills`](https://github.com/emilkowalski/skills) (MIT: motion by frequency, roles in a choreography, worst-case data), [`pbakaus/impeccable`](https://github.com/pbakaus/impeccable) (Apache-2.0: naming the category's usual page and its opposite, the removal test, checking motion as motion) and Anthropic's [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) (Apache-2.0: design choices grounded in the subject).
 
 ## External items (not shipped)
 
@@ -18,19 +22,18 @@ The engine can declare external skills, plugins and agents only after engine v1 
 
 | Item | Kind | Source | License (installed copy) | Install today |
 |---|---|---|---|---|
-| `impeccable` | Claude Code plugin (1 skill, 23 commands, 1 agent) | `impeccable` marketplace, Paul Bakaus, v3.5.0 | Apache-2.0 (marketplace `LICENSE`) | `/plugin marketplace add` the impeccable marketplace, then install `impeccable` |
+| `impeccable` | Claude Code plugin (1 skill, 24 commands, 5 agents, a design hook) | [`pbakaus/impeccable`](https://github.com/pbakaus/impeccable), v4.13.20 (checked 2026-12-24) | Apache-2.0 | `/plugin marketplace add pbakaus/impeccable`, then install `impeccable` from `/plugin` |
 | `web-design-guidelines` | skill | `vercel-labs/agent-skills` | no license file in the installed copy | `npx skills add vercel-labs/agent-skills --skill web-design-guidelines` |
 | agent-browser | CLI | `vercel-labs/agent-browser` | Apache-2.0 | `npm i -g agent-browser@0.41.2`. **Blocking install step: 0.38.0 or later**: `snapshot --delta` and `screenshot --if-changed` arrived in 0.38.0 (2026-09-16), and `browser-tooling` uses them; older versions such as 0.27.0 lack them (measurement 8) |
 
-The `impeccable` plugin's agent (`impeccable-manual-edit-applier`) has no `effort` in its definition, so the base Agent hook (0030, 0054) denies a launch that passes no `effort` either, until the user accepts the agent in writing under `agents.defaultEffort` (`base/dotai/tools/agent-guard.mjs`, header). The profile cannot ship that entry: `.dotai/config.yaml` is local and written only by the user. Add it once, in `~/.dotai/config.yaml` (every project) or the project's `.dotai/config.yaml`:
+Before installing `impeccable` 4.x (read on 2026-12-24):
 
-```yaml
-agents:
-  defaultEffort:
-    impeccable-manual-edit-applier: medium
-```
-
-The plain name also matches the namespaced `impeccable:impeccable-manual-edit-applier`. The value is recorded in the launch log, not enforced: Claude Code runs the agent at the `effort` its launch passes (up to `high`; `xhigh` or `max` only if the entry names that level or more), else the session's effort (0054).
+- **It runs a native binary.** The launcher downloads the engine from the project's GitHub releases, checks it against a checksum file shipped with the skill, and caches it in `~/.impeccable/`.
+- **It registers a hook** that runs its design detector on UI edits and at the end of the turn. `/impeccable hooks off` turns it off per project.
+- **Telemetry is optional** and asked once; `"telemetry": false` in the project's `.impeccable/config.json` or `DO_NOT_TRACK=1` keeps it off.
+- **Its agents declare `effort`** but use `model: inherit`, so a launch still has to name a model (0030). The `agents.defaultEffort` entry that 3.x needed is no longer necessary.
+- **It deals a visual direction** for a new site. `lartweib-taste` keeps the last word on the concept (0056).
+- On the maintainer's Windows machine its `shot` command and the rendered-page checks failed to start Chrome; `browser-tooling` covers the captures.
 
 ## Dropped
 
