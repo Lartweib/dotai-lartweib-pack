@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.4.2...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* **ui:** put the concept first in lartweib-taste and name techniques ([#29](https://github.com/Lartweib/dotai-lartweib-pack/issues/29)) ([4b73e24](https://github.com/Lartweib/dotai-lartweib-pack/commit/4b73e24a0b9f78eacae163d76e81f0c64b11ee6e))
+
 ## [0.4.2](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.4.1...v0.4.2) (2026-12-23)
 
 
