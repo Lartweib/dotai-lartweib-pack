@@ -29,7 +29,7 @@ function runHook(payload, harness, env) {
   return spawnSync(process.execPath, [TOOL, harness], {
     input: JSON.stringify(payload),
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: '', DOTAI_DELEGATE_HOME: PACK_HOME, ...env },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: '', DOTAI_DELEGATE_HOME: PACK_HOME, DOTAI_JANITOR: 'off', ...env },
   })
 }
 

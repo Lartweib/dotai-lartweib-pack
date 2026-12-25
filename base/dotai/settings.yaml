@@ -13,6 +13,9 @@ claudecode:
     # Bash timeouts from the author's history (DESIGN §3, 2026-10-31): p99 ~530 s.
     BASH_DEFAULT_TIMEOUT_MS: "600000"
     BASH_MAX_TIMEOUT_MS: "1800000"
+    # Python 3.13's new REPL, started with no console, repeats an error until the timeout above
+    # stops it: gigabytes of task output in one run (0057). The basic REPL exits at once.
+    PYTHON_BASIC_REPL: "1"
     # Safety net for launches the Agent hook does not see (0030).
     CLAUDE_CODE_SUBAGENT_MODEL: sonnet
 antigravity-cli:

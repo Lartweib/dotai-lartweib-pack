@@ -22,7 +22,7 @@ metadata:
 - One integrator merges finished lanes in order into the base branch, one at a time.
 - The full suite runs once per batch, after the merges, not per lane.
 - A conflict or a red suite sends the lane back with the failing output; the integrator does not rewrite lane work.
-- `orchestra-lanes.mjs rm <id>` after a lane is merged; it refuses dirty or unmerged lanes.
+- `orchestra-lanes.mjs rm <id>` after a lane is merged; it refuses dirty or unmerged lanes, and lists ignored files it would lose: copy what is worth keeping, then add `--discard-ignored`.
 
 ## Scheduled runs and monitors
 

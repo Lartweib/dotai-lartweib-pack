@@ -61,6 +61,7 @@ Links to engine records use their GitHub URL, `https://github.com/Lartweib/dotai
 | [0054](0054-launch-effort-in-the-agent-guard.md) | The agent guard accepts an effort set on the launch | accepted | 2026-12-14 |
 | [0055](0055-reviewer-reports-every-finding.md) | The reviewer reports every finding | accepted | 2026-12-23 |
 | [0056](0056-taste-concept-first-and-technique-vocabulary.md) | `lartweib-taste` puts the concept first and names techniques | accepted | 2026-12-23 |
+| [0057](0057-agents-clean-up-and-a-daily-janitor.md) | Agents clean up after themselves, and a daily janitor catches the rest | accepted | 2026-12-25 |
 
 ## Superseded (history only)
 

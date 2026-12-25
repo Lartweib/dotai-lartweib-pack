@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -105,6 +105,7 @@ test('new prints the apply command with the profiles recorded in the main checko
     assert.equal(none.status, 0, none.stderr)
     assert.match(none.stdout, /^apply: no profiles recorded in .*state\.json; nothing to apply$/m)
   } finally {
+    rmSync(bare, { recursive: true, force: true })
     rmSync(dir, { recursive: true, force: true })
   }
 })
@@ -191,6 +192,39 @@ test('rm refuses a dirty or unmerged lane and removes a merged one with its bran
     r = lanes(dir, ['rm', 'loose'])
     assert.equal(r.status, 0, r.stderr)
     assert.equal(existsSync(wt(dir, 'loose')), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('rm deletes a link in the lane, never the files behind it (0057)', () => {
+  const dir = repo()
+  try {
+    writeFileSync(join(dir, '.git', 'info', 'exclude'), 'node_modules\n')
+    lanes(dir, ['new', 'combat/link'])
+    mkdirSync(join(dir, 'real'))
+    writeFileSync(join(dir, 'real', 'a.js'), '1')
+    symlinkSync(join(dir, 'real'), join(wt(dir, 'link'), 'node_modules'), 'junction')
+    const r = lanes(dir, ['rm', 'link'])
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(existsSync(wt(dir, 'link')), false)
+    assert.equal(readFileSync(join(dir, 'real', 'a.js'), 'utf8'), '1')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('rm keeps a locked lane whole, and one whose status cannot be read', () => {
+  const dir = repo()
+  try {
+    for (const id of ['held', 'broken']) lanes(dir, ['new', `combat/${id}`])
+    git(dir, 'worktree', 'lock', wt(dir, 'held'))
+    writeFileSync(join(dir, '.git', 'worktrees', 'broken', 'index'), 'garbage')
+    for (const id of ['held', 'broken']) {
+      const r = lanes(dir, ['rm', id])
+      assert.notEqual(r.status, 0, id)
+      assert.ok(existsSync(join(wt(dir, id), 'a.txt')), id)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

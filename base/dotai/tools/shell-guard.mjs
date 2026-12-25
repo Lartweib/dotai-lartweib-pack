@@ -6,6 +6,9 @@
 //      runs the command on ask when an allow rule or skip-permissions applies (agy 1.4.12, trial
 //      2026-11-04) while the hook cannot tell which mode is active, so both get a deny (hook-lib
 //      formatPreToolUse).
+//      `git worktree remove` is denied, with the janitor's `rm` as the way to do it: git follows a
+//      Windows junction and deletes the files behind it, and drops ignored files without a word
+//      (pack 0057).
 //   2. A command that names a denied path is denied, with no prompt: interpreters, `cmd /c
 //      type`, uploads, archivers, and plain readers and copiers, in every harness. Claude Code's
 //      own Read deny was seen to stop only cat, head, rg and Get-Content (measurement 9), so its
@@ -32,8 +35,8 @@
 // payload on stdin.
 import { homedir } from 'node:os'
 import { readdirSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import {
   commandName,
@@ -76,6 +79,14 @@ function gitSubcommand(args) {
     else break
   }
   return { sub: args[j]?.u ?? '', rest: args.slice(j + 1).map(t => t.u) }
+}
+
+const WORKTREE_REMOVE = `shell guard: \`git worktree remove\` deletes git-ignored files without a warning and, on Windows, the real files behind a junction such as a linked node_modules (pack 0057). Use: node "${join(dirname(fileURLToPath(import.meta.url)), 'janitor.mjs')}" rm <path>. It checks first and says what to save. Leave the worktrees under .otea/ to Otea.`
+
+const removesWorktree = ({ name, args }) => {
+  if (name !== 'git') return false
+  const { sub, rest } = gitSubcommand(args)
+  return sub === 'worktree' && rest[0] === 'remove'
 }
 
 function askReason(cmd) {
@@ -355,6 +366,7 @@ export function decide(command, { harness = 'claudecode', cwd = process.cwd(), r
   }
   const searched = deniedSearch(cmds, { cwd, root, home, match })
   if (searched) return searched
+  if (cmds.some(removesWorktree)) return { decision: 'deny', reason: WORKTREE_REMOVE }
   for (const cmd of cmds) {
     const reason = askReason(cmd)
     if (reason) return { decision: 'ask', reason }
