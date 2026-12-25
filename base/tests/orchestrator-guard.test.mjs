@@ -6,7 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +18,7 @@ const GUARD = join(HERE, '..', 'dotai', 'tools', 'orchestrator-guard.mjs')
 
 const home = mkdtempSync(join(tmpdir(), 'orch home '))
 const proj = mkdtempSync(join(tmpdir(), 'orch proj '))
+process.on('exit', () => [home, proj].forEach(d => rmSync(d, { recursive: true, force: true })))
 mkdirSync(join(proj, '.git'))
 const BASE_ENV = { DOTAI_DELEGATE_HOME: join(home, 'pack'), CLAUDE_CODE_TMPDIR: join(home, 'tmp') }
 // The tests below that name the 0052 rule run in strict mode, the opt-in that keeps it.

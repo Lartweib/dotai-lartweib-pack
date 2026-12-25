@@ -78,11 +78,12 @@ function home() {
   mkdirSync(join(dir, '.gemini', 'antigravity-cli'), { recursive: true })
   return dir
 }
+// CLAUDE_CONFIG_DIR is emptied: a session that sets it would have its real quota file overwritten.
 const run = (args, input, h, extra = {}) =>
   spawnSync(process.execPath, [join(TOOLS, 'statusline.mjs'), ...args], {
     input: JSON.stringify(input),
     encoding: 'utf8',
-    env: { ...process.env, USERPROFILE: h, HOME: h, NO_COLOR: '1', ...extra },
+    env: { ...process.env, USERPROFILE: h, HOME: h, CLAUDE_CONFIG_DIR: '', NO_COLOR: '1', ...extra },
   })
 
 test('the Claude Code snapshot lives in CLAUDE_CONFIG_DIR when set', () => {
@@ -132,10 +133,10 @@ test('without a harness argument the input shape decides; empty or broken input 
   const h = home()
   try {
     assert.match(run([], agyInput, h).stdout, /3\.8 Flash/)
-    const empty = spawnSync(process.execPath, [join(TOOLS, 'statusline.mjs')], { input: '', encoding: 'utf8', env: { ...process.env, USERPROFILE: h, HOME: h } })
+    const empty = spawnSync(process.execPath, [join(TOOLS, 'statusline.mjs')], { input: '', encoding: 'utf8', env: { ...process.env, USERPROFILE: h, HOME: h, CLAUDE_CONFIG_DIR: '' } })
     assert.equal(empty.status, 0)
     assert.equal(empty.stdout, '')
-    const broken = spawnSync(process.execPath, [join(TOOLS, 'statusline.mjs')], { input: '{', encoding: 'utf8', env: { ...process.env, USERPROFILE: h, HOME: h } })
+    const broken = spawnSync(process.execPath, [join(TOOLS, 'statusline.mjs')], { input: '{', encoding: 'utf8', env: { ...process.env, USERPROFILE: h, HOME: h, CLAUDE_CONFIG_DIR: '' } })
     assert.equal(broken.status, 0)
     assert.equal(broken.stdout, '')
   } finally {

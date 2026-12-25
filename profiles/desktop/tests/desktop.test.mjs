@@ -13,6 +13,7 @@ const TOOLS = join(dirname(fileURLToPath(import.meta.url)), '..', 'dotai', 'tool
 const require = createRequire(import.meta.url)
 const sign = require('../dotai/tools/desktop-sign.cjs')
 const OUT = join(tmpdir(), 'desktop-shot-test-out')
+process.on('exit', () => rmSync(OUT, { recursive: true, force: true }))
 
 function fakeElectron({ fail = null } = {}) {
   return {

@@ -247,6 +247,7 @@ test('agy Stop in a real git repo: a misformatted Go file blocks once (skipped w
   if (spawnSync('git', ['--version']).error) return t.skip('git not installed')
   if (spawnSync('gofmt', ['-h']).error) return t.skip('gofmt not installed')
   const dir = mkdtempSync(join(tmpdir(), 'tooling-stop-'))
+  const stamps = mkdtempSync(join(tmpdir(), 'tooling-stamps-')) // the hook keeps its stamp in the temp directory
   try {
     spawnSync('git', ['init', '-q'], { cwd: dir })
     writeFileSync(join(dir, 'go.mod'), 'module example.com/x\n\ngo 1.21\n')
@@ -257,7 +258,7 @@ test('agy Stop in a real git repo: a misformatted Go file blocks once (skipped w
     // <project>/.agents (trial 2026-11-19).
     mkdirSync(join(dir, '.agents'))
     const payload = JSON.stringify({ conversationId: 'c1', workspacePaths: [dir] })
-    const stop = () => spawnSync('node', [join(TOOLS, 'tooling-check.mjs'), 'stop'], { cwd: join(dir, '.agents'), input: payload, encoding: 'utf8', timeout: 90000 })
+    const stop = () => spawnSync('node', [join(TOOLS, 'tooling-check.mjs'), 'stop'], { cwd: join(dir, '.agents'), input: payload, encoding: 'utf8', timeout: 90000, env: { ...process.env, TEMP: stamps, TMP: stamps, TMPDIR: stamps } })
     const r = stop()
     assert.equal(r.status, 0, r.stderr)
     const out = JSON.parse(r.stdout)
@@ -268,6 +269,7 @@ test('agy Stop in a real git repo: a misformatted Go file blocks once (skipped w
     assert.equal(again.status, 0, again.stderr)
     assert.equal(again.stdout, '', 'an unchanged tree is not checked again')
   } finally {
+    rmSync(stamps, { recursive: true, force: true })
     rmSync(dir, { recursive: true, force: true })
   }
 })
