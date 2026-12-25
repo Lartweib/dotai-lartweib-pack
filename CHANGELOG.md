@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.5.0...v0.6.0) (2026-12-25)
+
+
+### Features
+
+* **base:** make agents clean up and add a daily janitor ([#31](https://github.com/Lartweib/dotai-lartweib-pack/issues/31)) ([d09fc48](https://github.com/Lartweib/dotai-lartweib-pack/commit/d09fc48b44442daeb1228c4e00694164b9721e21))
+
 ## [0.5.0](https://github.com/Lartweib/dotai-lartweib-pack/compare/v0.4.2...v0.5.0) (2026-12-24)
 
 
