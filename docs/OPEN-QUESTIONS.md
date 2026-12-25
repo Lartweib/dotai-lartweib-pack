@@ -12,6 +12,10 @@ Resolved and removed: P-01 ([0020](decisions/0020-drop-sdd-lightweight-task-rout
 |---|---|---|---|
 | 25 | Deferred by the author until a mobile project starts ([0044](decisions/0044-v1-profile-set.md), update). A `mobile` profile for mobile app projects. In `orca`, Orca's `orca-emulator` and `orca-emulator-android` skills cover the emulator ([0033](decisions/0033-coexist-with-orca-installed-skills.md)). `standalone` needs its own equivalent for parity ([0032](decisions/0032-variant-parity-by-use-case.md)), such as the emulator and `adb` CLIs with a capture script, or an E2E runner. Which stack, and which emulator flow? | New profile; variant parity | Author's interest, 2026-11-01 |
 
+## Waits for the engine
+
+- **Claude Code hooks without a shell.** With `args`, Claude Code starts `node` directly instead of through Git Bash. Verified on 2026-12-25 (2.1.358, Windows): the hook's parent process was `claude`, not `bash`; a plain `node` start took about half the time; rulesync 43.12.0 renders the field. The pack does not use it yet because the engine identifies a hook entry by its matcher and its `command` (`groupID` in `internal/plan/settings.go`). Every entry's command would be `node`, so a user's own `node` hook with the same matcher could be taken for the pack's. Needed: `args` as part of that identity.
+
 ## Requires measurement
 
 None open.
