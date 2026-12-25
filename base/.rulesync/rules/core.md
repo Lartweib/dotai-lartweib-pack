@@ -61,6 +61,10 @@ Main session only: write `HANDOFF.md` when a task closes and suggest `/clear`; a
 - `STATUS.md` (<=40 lines): phase, broken, next. If the task needs project state, read it then; never at session start.
 - `HANDOFF.md`: goal, state, next step, key files.
 
+## Cleanup
+
+Before you report a task closed, subagents included: first save what is worth keeping, then remove what you created and no longer need (worktrees, temp files, captures, servers, browsers). Remove a worktree only with `node "${DOTAI_TOOLS}/janitor.mjs" rm <path>`: it refuses while there is work to save. Once you integrate a subagent's worktree, remove it. Leave what you did not create or what awaits the user's decision, and list it in `HANDOFF.md` or your report.
+
 ## Profiles
 
 If a task needs a profile the project lacks, load `dotai-profiles` to propose it.

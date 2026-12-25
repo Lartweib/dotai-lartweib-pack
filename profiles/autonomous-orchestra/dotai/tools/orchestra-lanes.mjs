@@ -4,15 +4,20 @@
 //        create .claude/worktrees/<id> on branch <area>/<id>, then print (or, with --apply and
 //        dotai on PATH, run) the dotai apply of the main checkout's profiles in it (pack 0040)
 //   node orchestra-lanes.mjs list [--base <ref>]   one line per worktree under .claude/worktrees/
-//   node orchestra-lanes.mjs rm <id> [--base <ref>] remove a clean lane already merged into base
+//   node orchestra-lanes.mjs rm <id> [--base <ref>] [--discard-ignored]
+//        remove a clean lane already merged into base, with its branch, through the base's janitor
 // .claude/worktrees/ is added to .git/info/exclude (never .gitignore).
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { basename, delimiter, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 // One lowercase ref component: safe for git (no dots, slashes, leading dash) and for a shell.
 const PART = /^[a-z0-9][a-z0-9-]{0,39}$/
 const MAX_LINES = 30
+// Staging turns the variable into the base's tools directory; from the pack source it is still there.
+const TOOLS = '${DOTAI_TOOLS}'
+const JANITOR = TOOLS.startsWith('$') ? fileURLToPath(new URL('../../../../base/dotai/tools/janitor.mjs', import.meta.url)) : join(TOOLS, 'janitor.mjs')
 const LANES_DIR = ['.claude', 'worktrees']
 
 function git(cwd, args, ok = false) {
@@ -47,6 +52,7 @@ function parseFlags(argv) {
   const flags = {}
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--apply') flags.apply = true
+    else if (argv[i] === '--discard-ignored') flags.discardIgnored = true
     else if (argv[i].startsWith('--')) flags[argv[i].slice(2)] = argv[++i]
     else pos.push(argv[i])
   }
@@ -145,17 +151,16 @@ function cmdList(root, base) {
   process.stdout.write(shown.join('\n') + '\n')
 }
 
-function cmdRm(root, id, base) {
+function cmdRm(root, id, base, discardIgnored) {
   const lane = lanesOf(root).find(l => l.id === id)
   if (!lane) fail(`no lane "${id}" under .claude/worktrees/`)
-  const dirty = (git(lane.path, ['status', '--porcelain'], true) || '').trim()
-  if (dirty) fail(`lane "${id}" has uncommitted changes; commit or discard them first`)
   const head = lane.branch || git(lane.path, ['rev-parse', 'HEAD'])
   if (git(root, ['merge-base', '--is-ancestor', head, base], true) === null) {
-    const byHand = `git worktree remove ${lane.path}${lane.branch ? ` && git branch -D ${lane.branch}` : ''}`
-    fail(`${head} is not merged into ${base}; integrate it first, or remove it by hand: ${byHand}`)
+    fail(`${head} is not merged into ${base}; integrate it first, or remove only the worktree with the janitor's rm (its branch stays)`)
   }
-  git(root, ['worktree', 'remove', lane.path])
+  // The base's janitor removes it (pack 0057): it checks for work to lose and never follows a link.
+  const r = spawnSync(process.execPath, [JANITOR, 'rm', lane.path, ...(discardIgnored ? ['--discard-ignored'] : [])], { cwd: root, encoding: 'utf8', windowsHide: true })
+  if (r.status !== 0) fail(`lane "${id}" was not removed: ${(r.stderr || r.error?.message || '').trim()}`)
   if (lane.branch) git(root, ['branch', '-q', '-d', lane.branch])
   process.stdout.write(`lane ${id} removed\n`)
 }
@@ -166,5 +171,5 @@ const { root, common } = mainRoot(process.cwd())
 const base = flags.base || defaultBase(root)
 if (sub === 'new') cmdNew(root, common, pos[0], base, flags.apply === true)
 else if (sub === 'list') cmdList(root, base)
-else if (sub === 'rm') cmdRm(root, pos[0], base)
-else fail('usage: orchestra-lanes new <area>/<id> [--apply] | list | rm <id>  [--base <ref>]')
+else if (sub === 'rm') cmdRm(root, pos[0], base, flags.discardIgnored === true)
+else fail('usage: orchestra-lanes new <area>/<id> [--apply] | list | rm <id> [--discard-ignored]  [--base <ref>]')

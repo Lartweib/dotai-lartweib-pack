@@ -17,4 +17,4 @@ Each of these stops on the user's screen, at the shell guard or a permission pro
 - Stop only what you started, by the PID you recorded when you started it. Never kill by name (`Stop-Process -Name`, `Get-Process x | Stop-Process`, `taskkill /IM`, `pkill`).
 - Never `git stash`. To show a test fails before the fix, commit the test, run it, then commit the fix.
 
-Before the final report, wait for or stop every background process or task you started; then report once.
+Before the final report, wait for or stop every background process or task you started, and delete your temp files and captures nobody needs. If you worked in a worktree of your own, leave it for the main session: report its path, its branch and any git-ignored file worth keeping. Then report once.

@@ -23,7 +23,7 @@ delegate:
 
 ## What you get
 
-- **Base**, user scope, always: the `core` rule (cost policy, task router); skills `delegate`, `memory`, `spec`, `autonomous`, `dotai-analyze`; five subagents (`explorer`, `researcher`, `worker`, `reviewer`, `judge`); guard hooks (`shell-guard`, `read-guard`, `agent-guard`, `orchestrator-guard`) and memory hooks; a quota statusline; deny rules for secrets. See [design](docs/DESIGN.md#3-global-base).
+- **Base**, user scope, always: the `core` rule (cost policy, task router); skills `delegate`, `memory`, `spec`, `autonomous`, `dotai-analyze`; five subagents (`explorer`, `researcher`, `worker`, `reviewer`, `judge`); guard hooks (`shell-guard`, `read-guard`, `agent-guard`, `orchestrator-guard`) and memory hooks; a [janitor](docs/decisions/0057-agents-clean-up-and-a-daily-janitor.md) for what sessions leave on disk; a quota statusline; deny rules for secrets. See [design](docs/DESIGN.md#3-global-base).
 - **Variants**, user scope, pick one: [`standalone`](variants/standalone/README.md) (default) launches the delegated agent itself; [`orca`](variants/orca/README.md) runs it in an Orca terminal and is preselected when `orca` is on `PATH`.
 - **Profiles**, per project, combinable; each README lists its tools and measurements: [`godot`](profiles/godot/README.md), [`web`](profiles/web/README.md), [`ui`](profiles/ui/README.md), [`cloudflare`](profiles/cloudflare/README.md), [`vercel`](profiles/vercel/README.md), [`seo`](profiles/seo/README.md), [`video`](profiles/video/README.md), [`tooling`](profiles/tooling/README.md), [`desktop`](profiles/desktop/README.md), [`autonomous-orchestra`](profiles/autonomous-orchestra/README.md).
 
@@ -42,6 +42,7 @@ Each entry gives the problem, the choice and the cost accepted. The records hold
 7. **Memory through hooks, not a ritual.** In September and October 2026, Engram saves outnumbered reads six to one, many forced by a "save proactively" rule. Hooks now save a summary built from the transcript, with no model call, at `PreCompact`, `SessionEnd` and `Stop`; a new session gets its project's latest three (with preferences, about 600 tokens at most). Cost: the CLI has no conflict detection or pin listing, and saving runs in Claude Code only. [0041](docs/decisions/0041-engram-via-cli-and-hooks.md), [0051](docs/decisions/0051-session-continuity.md).
 8. **Profiles per project, not everything global.** Stack rules and skills cost context in projects that never use them. Profiles are flat and a name has one owner, so a capability shared across stacks (`ui`) is its own profile. The `dotai-profiles` skill proposes them from tracked files, once per project. Cost: a project must opt in. [0044](docs/decisions/0044-v1-profile-set.md), [0047](docs/decisions/0047-adopt-dotai-owned-onboarding.md).
 9. **Review by risk signals.** Four review lenses (separate passes, each on one concern such as risk or readability) ran automatically and found few severe problems. One `reviewer` (Sonnet, medium effort) now runs by focus (correctness, security, docs drift) on medium and high-risk work, and when a change touches auth, secrets, permissions, hooks, CI or migrations, or changes behavior without a test. Changed-line count never triggers it, and docs or formatting changes skip it. Cost: readability alone goes unreviewed. [0036](docs/decisions/0036-single-reviewer-by-focus.md).
+10. **Agents clean up, and a janitor checks.** Sessions left tens of GB of temp files and dozens of forgotten worktrees. A rule asks each task to clean up; once a day the janitor cuts huge outputs of closed sessions and counts idle folders, which it deletes only with `DOTAI_JANITOR=clean`. Worktrees are listed, never removed on their own; `janitor.mjs rm` removes one without following links, which `git worktree remove` does on Windows. Cost: a deleted folder cannot be recovered. [0057](docs/decisions/0057-agents-clean-up-and-a-daily-janitor.md).
 
 All records are in the [decision log](docs/decisions/README.md); see also [RUNTIME](docs/RUNTIME.md) and [OPEN-QUESTIONS](docs/OPEN-QUESTIONS.md).
 
@@ -51,6 +52,7 @@ All records are in the [decision log](docs/decisions/README.md); see also [RUNTI
 - `dotai pack update github.com/lartweib/dotai-lartweib-pack` shows what changed, then updates.
 - `dotai restore` undoes the last install; `dotai restore --project` undoes the apply in this project.
 - `dotai doctor` reports files that changed outside dotai.
+- `node ~/.dotai/tools/janitor.mjs report` shows what the janitor would clean; `worktrees` lists this repository's, and `rm <path>` removes one.
 
 The full CLI is in dotai's [CLI-JSON](https://github.com/Lartweib/dotai/blob/main/docs/CLI-JSON.md).
 

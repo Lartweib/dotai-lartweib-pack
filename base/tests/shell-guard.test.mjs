@@ -333,3 +333,12 @@ test('a reader given a wildcard that expands to a denied file is denied', () => 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('git worktree remove is denied in every form and points to the janitor (0057)', () => {
+  for (const cmd of ['git worktree remove ../x', 'git -C repo worktree remove --force ../x', 'cd a && git worktree remove -f x', 'bash -c "git worktree remove x"']) {
+    const d = decide(cmd, {})
+    assert.equal(d?.decision, 'deny', cmd)
+    assert.match(d.reason, /janitor\.mjs" rm <path>/, cmd)
+  }
+  for (const cmd of ['git worktree list', 'git worktree add ../x', 'git worktree prune', 'git commit -m "git worktree remove"', 'node "/t/janitor.mjs" rm ../x']) assert.equal(decide(cmd, {}), null, cmd)
+})

@@ -18,6 +18,8 @@
 //      could not save, or a preference search that failed here) becomes one line, then the log
 //      is cleared (hook-lib takeHookError). A missing engram is not recorded here: it only means
 //      memory is not installed.
+//   4. Cleanup (0057), Claude Code only: starts the janitor's daily run in the background and shows
+//      its last report once (janitor.mjs atSessionStart).
 // Claude Code and OpenCode get plain text; agy only reads injectSteps JSON (hook-lib
 // formatSessionStart). Never fails the session. Entry point: `node session-start.mjs <harness>`.
 import { homedir } from 'node:os'
@@ -38,6 +40,7 @@ import {
   samePath,
   takeHookError,
 } from './hook-lib.mjs'
+import { atSessionStart } from './janitor.mjs'
 import { engramProject } from './memory-compact.mjs'
 
 export { PACK }
@@ -173,6 +176,14 @@ async function main() {
   const harness = harnessArg() ?? parsed.harness
   const source = String(parsed.payload.source ?? '')
   const parts = []
+  // On its own: a failure here must not cost the session its memory.
+  if (harness === 'claudecode') {
+    try {
+      parts.push(atSessionStart({ sessionId: parsed.payload.session_id, root: projectRootOf(parsed.cwd), notify: source === 'startup' || source === 'clear' }))
+    } catch (e) {
+      process.stderr.write(`janitor: ${e.message}\n`)
+    }
+  }
   try {
     parts.push(memoryNotice())
     if (source !== 'resume') {
