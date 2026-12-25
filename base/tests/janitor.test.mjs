@@ -265,6 +265,10 @@ test('rm refuses while there is something to lose, and says what', scratch(dir =
   refused(add(join('.otea', 'task'), '-b', 'task'), /Otea/)
   const used = add('used')
   refused(used, /runs in it/, { live: { cwds: [join(used, 'src')] } })
+  // Another spelling of the path, as a link or a Windows short name gives, with a folder now gone.
+  const alias = join(dir, 'alias')
+  symlinkSync(dir, alias, 'junction')
+  refused(used, /runs in it/, { live: { cwds: [join(alias, 'used', 'gone')] } })
   const shots = add('shots-only')
   mkdirSync(join(shots, 'shots'))
   writeFileSync(join(shots, 'shots', 'a.png'), 'pixels')

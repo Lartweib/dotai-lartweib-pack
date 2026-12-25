@@ -423,7 +423,13 @@ function regenerable(worktree, rel) {
   return !KEPT_INSIDE.some(k => k.startsWith(`${parts[i]}/`) && existsSync(join(worktree, ...dir.slice(0, -1), k)))
 }
 
-const real = p => attempt(() => realpathSync.native(p), resolve(p))
+// The real path, also when the last parts do not exist: the nearest parent that does is resolved.
+function real(p) {
+  const full = resolve(p)
+  const found = attempt(() => realpathSync.native(full))
+  if (found) return found
+  return dirname(full) === full ? full : join(real(dirname(full)), basename(full))
+}
 
 // Why a worktree must stay: { problems, ignored }. `ignored` are the git-ignored paths that a build
 // does not make again and the main checkout does not have.
